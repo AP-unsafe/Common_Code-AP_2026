@@ -8,7 +8,8 @@ use rand::seq::IndexedRandom;
 use rand::{Rng, RngExt, SeedableRng};
 use rand_chacha::ChaCha8Rng;
 use shared::{IslandId, Params, Round, Seed, ShipId};
-use std::collections::{BTreeMap, BTreeSet};
+use std::cmp::Ordering;
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::fmt::Debug;
 
 /// A reference [`Chart`]
@@ -199,19 +200,31 @@ pub trait RefChartTrait: Chart {
     }
 
     /// Checks wether water is connected
-    fn water_connected<M: Map>(map: &M, start_cell: Cell, visited: &mut BTreeSet<Cell>) -> bool {
-        if map.is_land(start_cell) {
-            return false;
-        }
-
-        if !visited.insert(start_cell) {
+    fn water_connected<M: Map>(map: &M) -> bool {
+        let total = map.water_cells().count();
+        if total == 0 {
             return true;
         }
 
-        start_cell
-            .ring(1)
-            .filter(|c| map.contains(*c) && !map.is_land(*c) && map.terrain(*c).is_some_and(|t| t == Terrain::Rock))
-            .all(|c| Self::water_connected(map, c, visited))
+        let Some(start) = map.water_cells().next() else {
+            return true;
+        };
+
+        let mut visited: BTreeSet<Cell> = BTreeSet::new();
+        let mut queue = VecDeque::new();
+
+        visited.insert(start);
+        queue.push_back(start);
+
+        while let Some(cell) = queue.pop_front() {
+            for next in cell.ring(1) {
+                if map.contains(next) && map.is_water(next) && visited.insert(next) {
+                    queue.push_back(next);
+                }
+            }
+        }
+
+        visited.len() == total
     }
 
     /// Finds a cell for the treasure
@@ -370,10 +383,10 @@ pub trait RefChartTrait: Chart {
             let c1_dist = treasure.distance(cell_1);
             let c2_dist = treasure.distance(cell_2);
 
-            if c1_dist < c2_dist {
-                Clue::Nearer { a: cell_1, b: cell_2 }
-            } else {
-                Clue::Nearer { a: cell_2, b: cell_1 }
+            match c1_dist.cmp(&c2_dist) {
+                Ordering::Less => Clue::Nearer { a: cell_1, b: cell_2 },
+                Ordering::Greater => Clue::Nearer { a: cell_2, b: cell_1 },
+                Ordering::Equal => Self::clue_single_gen(rng, corners, treasure, radius),
             }
         }
     }
@@ -414,7 +427,7 @@ pub trait RefChartTrait: Chart {
         let mut candidates = Self::treasure_candidates(map);
         candidates.retain(|cell| clues.iter().all(|clue| clue.holds(*cell)));
 
-        if candidates.len() > 1 || candidates[0] != treasure {
+        if candidates.len() != 1 || candidates[0] != treasure {
             Err(GenError::Unsolvable)
         } else {
             Ok(())
@@ -474,14 +487,7 @@ impl Chart for RefChart {
         dbg!("Placed rocks");
 
         // 6. Connectivity Check: Verify clear water is fully connected without crossing rocks
-        if !Self::water_connected(
-            &map,
-            Cell {
-                q: -radius.cast_signed(),
-                r: 0,
-            },
-            &mut BTreeSet::new(),
-        ) {
+        if !Self::water_connected(&map) {
             return Err(GenError::WaterNotConnected);
         }
         dbg!("Water is connected");

@@ -99,11 +99,11 @@ impl ConfMap {
             return Err(ConfMapErr::InvalidRadius);
         }
 
-        let radius_int = i32::try_from(radius).map_err(|_| ConfMapErr::InvalidRadius)?;
+        let center = Cell { q: 0, r: 0 };
 
         let _ = cells
             .iter()
-            .all(|(c, _)| c.q <= radius_int && c.q >= -radius_int && c.r <= radius_int && c.r >= -radius_int)
+            .all(|(c, _)| c.distance(center) <= radius)
             .ok_or(ConfMapErr::CellsOutside);
 
         Ok(Self { radius, cells })
