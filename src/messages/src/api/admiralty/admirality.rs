@@ -74,6 +74,10 @@ impl<T: Map + Clone + PartialEq + Eq> AdmiraltyChannelManager<T> {
     pub fn set_channel_capacity(&mut self, channel_capacity: usize) {
         self.channel_capacity = channel_capacity;
     }
+
+    pub fn remove_ship(&mut self, ship_id: ShipId) {
+        self.ship_channels.remove(&ship_id);
+    }
 }
 
 /// functions for entities that have to manage messages from/to the Admiralty
