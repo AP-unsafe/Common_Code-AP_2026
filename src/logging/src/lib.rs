@@ -6,7 +6,9 @@
 #![deny(missing_docs)]
 
 mod context;
+mod init;
 mod loggable;
 
 pub use context::{Dir, LogContext, Source};
+pub use init::{InitError, init};
 pub use loggable::Loggable;
