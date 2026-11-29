@@ -56,7 +56,7 @@ pub trait ShipMessageManager<T: Map + Clone + PartialEq + Eq> {
     /// Sends a message to the Admiralty.
     ///
     /// Intended to be used for select the action the ship want to do
-    fn ship_to_admiralty_send(&self, message: ShipToAdmiralty) -> CommsOutcome<ShipToAdmiralty>;
+    fn send_to_admiralty(&self, message: ShipToAdmiralty) -> CommsOutcome<ShipToAdmiralty>;
 
     /// Wait RoundOpen message received by Admiralty
     ///
@@ -64,5 +64,5 @@ pub trait ShipMessageManager<T: Map + Clone + PartialEq + Eq> {
     // fn round_open(&self) -> RoundOpen;
 
     ///
-    fn admiralty_to_ship_receive(&self) -> CommsOutcome<AdmiraltyToShip<T>>;
+    fn receive_from_admiralty(&self) -> CommsOutcome<AdmiraltyToShip<T>>;
 }

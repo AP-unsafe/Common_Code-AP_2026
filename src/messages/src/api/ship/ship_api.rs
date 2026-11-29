@@ -12,7 +12,7 @@ use crate::{
 };
 
 impl<T: Map + Clone + PartialEq + Eq> ShipMessageManager<T> for ShipChannelManager<T> {
-    fn ship_to_admiralty_send(&self, message: ShipToAdmiralty) -> CommsOutcome<ShipToAdmiralty> {
+    fn send_to_admiralty(&self, message: ShipToAdmiralty) -> CommsOutcome<ShipToAdmiralty> {
         match self.admiralty_channel().tx.try_send(message) {
             Ok(_) => CommsOutcome::Success(None),
             Err(TrySendError::Full(_)) => {
@@ -25,7 +25,7 @@ impl<T: Map + Clone + PartialEq + Eq> ShipMessageManager<T> for ShipChannelManag
         }
     }
 
-    fn admiralty_to_ship_receive(&self) -> CommsOutcome<AdmiraltyToShip<T>> {
+    fn receive_from_admiralty(&self) -> CommsOutcome<AdmiraltyToShip<T>> {
         match self.admiralty_channel().rx.try_recv() {
             Ok(message) => CommsOutcome::Success(Some(message)),
             Err(TryRecvError::Disconnected) => {

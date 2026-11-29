@@ -82,19 +82,12 @@ pub trait AdmiraltyMessageManager<T: Map + Clone + PartialEq + Eq> {
     /// Sends a message to all ships.
     ///
     /// Intended to be used for system messages like Welcome and GameOver
-    fn admiralty_to_ship_broadcast(&mut self, message: AdmiraltyToShip<T>);
+    fn broadcast_to_ship(&mut self, message: AdmiraltyToShip<T>);
     /// Sends a message to a specific ship.
-    fn admiralty_to_ship_send(
-        &mut self,
-        ship_id: ShipId,
-        message: AdmiraltyToShip<T>,
-    ) -> CommsOutcome<AdmiraltyToShip<T>>;
-    fn ship_to_admiralty_recieve(&mut self, ship_id: ShipId) -> CommsOutcome<ShipToAdmiralty>;
+    fn send_to_ship(&mut self, ship_id: ShipId, message: AdmiraltyToShip<T>) -> CommsOutcome<AdmiraltyToShip<T>>;
+    fn receive_from_ship(&mut self, ship_id: ShipId) -> CommsOutcome<ShipToAdmiralty>;
     /// Sends a message to the cartographer.
-    fn admiralty_to_cartographer_send(
-        &mut self,
-        message: AdmiraltyToCartographer,
-    ) -> CommsOutcome<AdmiraltyToCartographer>;
+    fn send_to_cartographer(&mut self, message: AdmiraltyToCartographer) -> CommsOutcome<AdmiraltyToCartographer>;
     /// Receives a message from the cartographer.
-    fn cartographer_to_admiralty_receive(&mut self) -> CommsOutcome<CartographerToAdmiralty>;
+    fn receive_from_cartographer(&mut self) -> CommsOutcome<CartographerToAdmiralty>;
 }

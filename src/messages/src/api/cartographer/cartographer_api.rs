@@ -11,10 +11,7 @@ use crate::{
 };
 
 impl CartographerMessageManager for CartographerChannelManager {
-    fn cartographer_to_admiralty_send(
-        &self,
-        message: CartographerToAdmiralty,
-    ) -> CommsOutcome<CartographerToAdmiralty> {
+    fn send_to_admiralty(&self, message: CartographerToAdmiralty) -> CommsOutcome<CartographerToAdmiralty> {
         match self.admiralty_channel().tx.try_send(message) {
             Ok(_) => CommsOutcome::Success(None),
             Err(TrySendError::Full(_)) => {
@@ -27,7 +24,7 @@ impl CartographerMessageManager for CartographerChannelManager {
         }
     }
 
-    fn admiralty_to_cartographer_receive(&self) -> CommsOutcome<AdmiraltyToCartographer> {
+    fn receive_from_admiralty(&self) -> CommsOutcome<AdmiraltyToCartographer> {
         match self.admiralty_channel().rx.try_recv() {
             Ok(message) => CommsOutcome::Success(Some(message)),
             Err(TryRecvError::Disconnected) => {

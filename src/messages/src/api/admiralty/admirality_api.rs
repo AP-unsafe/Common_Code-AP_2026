@@ -15,7 +15,7 @@ impl<T: Map + Clone + PartialEq + Eq> AdmiraltyMessageManager<T> for AdmiraltyCh
     /// Sends a message to every ship.
     ///
     /// If a ship results "disconnected" it gets removed from the HashMap of memorized (ShipId, AdmiraltyToShipChannel).
-    fn admiralty_to_ship_broadcast(&mut self, message: AdmiraltyToShip<T>) {
+    fn broadcast_to_ship(&mut self, message: AdmiraltyToShip<T>) {
         let mut disconneted_ships: Vec<ShipId> = vec![];
         for (id, channel) in self.ship_channels() {
             match channel.tx.try_send(message.clone()) {
@@ -46,11 +46,7 @@ impl<T: Map + Clone + PartialEq + Eq> AdmiraltyMessageManager<T> for AdmiraltyCh
     /// - `CommsOutcome::Success(None)` : Message sent
     /// - `CommsOutcome::Full` : Message could not be sent because the channel is full
     /// - `CommsOutcome::NonExistent` : Message could not be sent because either the ShipId has never existed or the corresponding ship has been disconnected
-    fn admiralty_to_ship_send(
-        &mut self,
-        ship_id: ShipId,
-        message: AdmiraltyToShip<T>,
-    ) -> CommsOutcome<AdmiraltyToShip<T>> {
+    fn send_to_ship(&mut self, ship_id: ShipId, message: AdmiraltyToShip<T>) -> CommsOutcome<AdmiraltyToShip<T>> {
         if let Some(channel) = self.ship_channels().get(&ship_id) {
             match channel.tx.try_send(message) {
                 Ok(_) => CommsOutcome::Success(None),
@@ -81,7 +77,7 @@ impl<T: Map + Clone + PartialEq + Eq> AdmiraltyMessageManager<T> for AdmiraltyCh
     /// - `CommsOutcome::Success(message)` : Message recieved
     /// - `CommsOutcome::Timeout` : Message could not be recieved because the deadline has passed
     /// - `CommsOutcome::NonExistent` : Message could not be recieved because either the ShipId has never existed or the corresponding ship has been disconnected
-    fn ship_to_admiralty_recieve(&mut self, ship_id: ShipId) -> CommsOutcome<ShipToAdmiralty> {
+    fn receive_from_ship(&mut self, ship_id: ShipId) -> CommsOutcome<ShipToAdmiralty> {
         let deadline = self.get_response_deadline().clone();
         if let Some(channel) = self.ship_channels().get(&ship_id) {
             let inbox = &channel.rx;
@@ -123,10 +119,7 @@ impl<T: Map + Clone + PartialEq + Eq> AdmiraltyMessageManager<T> for AdmiraltyCh
     /// # Returns
     /// - `CommsOutcome::Success(None)` : Message sent
     /// - `CommsOutcome::Full` : Message could not be sent because the channel is full
-    fn admiralty_to_cartographer_send(
-        &mut self,
-        message: AdmiraltyToCartographer,
-    ) -> CommsOutcome<AdmiraltyToCartographer> {
+    fn send_to_cartographer(&mut self, message: AdmiraltyToCartographer) -> CommsOutcome<AdmiraltyToCartographer> {
         match self.cartographer_channel().tx.try_send(message) {
             Ok(_) => CommsOutcome::Success(None),
             Err(TrySendError::Full(_)) => {
@@ -148,7 +141,7 @@ impl<T: Map + Clone + PartialEq + Eq> AdmiraltyMessageManager<T> for AdmiraltyCh
     ///
     /// # Returns
     /// - `CommsOutcome::Success(message)` : Message recieved
-    fn cartographer_to_admiralty_receive(&mut self) -> CommsOutcome<CartographerToAdmiralty> {
+    fn receive_from_cartographer(&mut self) -> CommsOutcome<CartographerToAdmiralty> {
         match self.cartographer_channel().rx.try_recv() {
             Ok(message) => CommsOutcome::Success(Some(message)),
             Err(TryRecvError::Disconnected) => {

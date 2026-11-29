@@ -53,8 +53,7 @@ impl CartographerChannelManager {
 /// Trait that defines helper functions for entities that have to manage messages from/to the Cartographer
 #[allow(unused)]
 pub trait CartographerMessageManager {
-    fn cartographer_to_admiralty_send(&self, message: CartographerToAdmiralty)
-    -> CommsOutcome<CartographerToAdmiralty>;
+    fn send_to_admiralty(&self, message: CartographerToAdmiralty) -> CommsOutcome<CartographerToAdmiralty>;
 
-    fn admiralty_to_cartographer_receive(&self) -> CommsOutcome<AdmiraltyToCartographer>;
+    fn receive_from_admiralty(&self) -> CommsOutcome<AdmiraltyToCartographer>;
 }
