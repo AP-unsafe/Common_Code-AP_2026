@@ -1,50 +1,24 @@
-use std::{collections::HashMap, time::Duration};
-
-use crossbeam_channel::{Receiver, RecvTimeoutError, Sender, TryRecvError, TrySendError, bounded};
-
+use crossbeam_channel::{RecvTimeoutError, TryRecvError, TrySendError};
+use geometry::Map;
 use shared::ShipId;
+use std::time::Duration;
 
-use crate::channels::*;
-use crate::messages::*;
-use super::admirality::*;
-use super::admiralty_channels_communication::*;
+use crate::{
+    api::{
+        CommsOutcome,
+        admiralty::admirality::{AdmiraltyChannelManager, AdmiraltyMessageManager},
+    },
+    messages::message_types::{AdmiraltyToCartographer, AdmiraltyToShip, CartographerToAdmiralty, ShipToAdmiralty},
+};
 
-impl AdmiraltyChannelManager {
-    pub fn new<T: Iterator<Item = ShipId>>(
-        response_deadline: u64,
-        channel_capacity: usize,
-        ship_ids: T,
-    ) -> (Self, GeneratedChannels) {
-        let (cartographer_to_admirality_channel, admirality_to_cartographer_channel) =
-            Self::generate_cartographer_channel(channel_capacity);
-
-        let (ship_to_admirality_channels, admirality_to_ship_channels) =
-            Self::generate_ship_channels(ship_ids, channel_capacity);
-
-        let channel_organizer = Self {
-            ship_channels: admirality_to_ship_channels,
-            cartographer_channel: admirality_to_cartographer_channel,
-            response_deadline,
-            channel_capacity,
-        };
-
-        let generated_channels = GeneratedChannels {
-            ships: ship_to_admirality_channels,
-            cartographer: cartographer_to_admirality_channel,
-        };
-
-        (channel_organizer, generated_channels)
-    }
-}
-
-impl AdmiraltyMessageManager for AdmiraltyChannelManager {
+impl<T: Map + Clone + PartialEq + Eq> AdmiraltyMessageManager<T> for AdmiraltyChannelManager<T> {
     /// Sends a message to every ship.
     ///
     /// If a ship results "disconnected" it gets removed from the HashMap of memorized (ShipId, AdmiraltyToShipChannel).
-    fn admiralty_to_ship_broadcast(&mut self, message: AdmiraltyToShip) {
+    fn admiralty_to_ship_broadcast(&mut self, message: AdmiraltyToShip<T>) {
         let mut disconneted_ships: Vec<ShipId> = vec![];
-        for (id, channel) in &self.ship_channels {
-            match channel.outbox().try_send(message.clone()) {
+        for (id, channel) in self.ship_channels() {
+            match channel.tx.try_send(message.clone()) {
                 Ok(_) => {}
                 Err(e) => match e {
                     TrySendError::Full(_) => {
@@ -60,7 +34,7 @@ impl AdmiraltyMessageManager for AdmiraltyChannelManager {
             }
         }
         for id in disconneted_ships {
-            self.ship_channels.remove(&id);
+            self.ship_channels().remove(&id);
         }
     }
 
@@ -72,9 +46,13 @@ impl AdmiraltyMessageManager for AdmiraltyChannelManager {
     /// - `CommsOutcome::Success(None)` : Message sent
     /// - `CommsOutcome::Full` : Message could not be sent because the channel is full
     /// - `CommsOutcome::NonExistent` : Message could not be sent because either the ShipId has never existed or the corresponding ship has been disconnected
-    fn admiralty_to_ship_send(&mut self, ship_id: ShipId, message: AdmiraltyToShip) -> CommsOutcome<AdmiraltyToShip> {
-        if let Some(channel) = self.ship_channels.get(&ship_id) {
-            match channel.outbox().try_send(message) {
+    fn admiralty_to_ship_send(
+        &mut self,
+        ship_id: ShipId,
+        message: AdmiraltyToShip<T>,
+    ) -> CommsOutcome<AdmiraltyToShip<T>> {
+        if let Some(channel) = self.ship_channels().get(&ship_id) {
+            match channel.tx.try_send(message) {
                 Ok(_) => CommsOutcome::Success(None),
                 Err(TrySendError::Full(_)) => {
                     println!("Channel to ship {:?} is full. Message dropped.", ship_id);
@@ -82,7 +60,7 @@ impl AdmiraltyMessageManager for AdmiraltyChannelManager {
                 }
                 Err(TrySendError::Disconnected(_)) => {
                     println!("Channel to ship {:?} is disconnected.", ship_id);
-                    self.ship_channels.remove(&ship_id);
+                    self.ship_channels().remove(&ship_id);
                     CommsOutcome::NonExistent
                 }
             }
@@ -103,26 +81,27 @@ impl AdmiraltyMessageManager for AdmiraltyChannelManager {
     /// - `CommsOutcome::Success(message)` : Message recieved
     /// - `CommsOutcome::Timeout` : Message could not be recieved because the deadline has passed
     /// - `CommsOutcome::NonExistent` : Message could not be recieved because either the ShipId has never existed or the corresponding ship has been disconnected
-    fn ship_to_admiralty_receive(&mut self, ship_id: ShipId) -> CommsOutcome<ShipToAdmiralty> {
-        if let Some(channel) = self.ship_channels.get(&ship_id) {
-            let inbox = channel.inbox();
+    fn ship_to_admiralty_recieve(&mut self, ship_id: ShipId) -> CommsOutcome<ShipToAdmiralty> {
+        let deadline = self.get_response_deadline().clone();
+        if let Some(channel) = self.ship_channels().get(&ship_id) {
+            let inbox = &channel.rx;
             match inbox.try_recv() {
-                Ok(message) => CommsOutcome::Success(message),
+                Ok(message) => CommsOutcome::Success(Some(message)),
                 Err(TryRecvError::Disconnected) => {
                     println!("Channel from ship {:?} is disconnected. ", ship_id);
 
-                    self.ship_channels.remove(&ship_id);
+                    self.ship_channels().remove(&ship_id);
                     CommsOutcome::NonExistent
                 }
-                Err(TryRecvError::Empty) => match inbox.recv_timeout(Duration::from_millis(self.response_deadline)) {
-                    Ok(message) => CommsOutcome::Success(message),
+                Err(TryRecvError::Empty) => match inbox.recv_timeout(Duration::from_millis(deadline)) {
+                    Ok(message) => CommsOutcome::Success(Some(message)),
 
                     Err(RecvTimeoutError::Timeout) => CommsOutcome::TimeOut,
 
                     Err(RecvTimeoutError::Disconnected) => {
                         println!("Channel from ship {:?} is disconnected. ", ship_id);
 
-                        self.ship_channels.remove(&ship_id);
+                        self.ship_channels().remove(&ship_id);
                         CommsOutcome::NonExistent
                     }
                 },
@@ -144,8 +123,11 @@ impl AdmiraltyMessageManager for AdmiraltyChannelManager {
     /// # Returns
     /// - `CommsOutcome::Success(None)` : Message sent
     /// - `CommsOutcome::Full` : Message could not be sent because the channel is full
-    fn admiralty_to_cartographer_send(&self, message: AdmiraltyToCartographer) -> CommsOutcome<AdmiraltyToCartographer> {
-        match self.cartographer_channel.outbox().try_send(message) {
+    fn admiralty_to_cartographer_send(
+        &mut self,
+        message: AdmiraltyToCartographer,
+    ) -> CommsOutcome<AdmiraltyToCartographer> {
+        match self.cartographer_channel().tx.try_send(message) {
             Ok(_) => CommsOutcome::Success(None),
             Err(TrySendError::Full(_)) => {
                 println!("Channel to cartographer is full. Message dropped.");
@@ -166,15 +148,14 @@ impl AdmiraltyMessageManager for AdmiraltyChannelManager {
     ///
     /// # Returns
     /// - `CommsOutcome::Success(message)` : Message recieved
-    fn cartographer_to_admiralty_receive(&self) -> CommsOutcome<CartographerToAdmiralty> {
-        let inbox = self.cartographer_channel.inbox();
-        match inbox.try_recv() {
-            Ok(message) => CommsOutcome::Success(message),
+    fn cartographer_to_admiralty_receive(&mut self) -> CommsOutcome<CartographerToAdmiralty> {
+        match self.cartographer_channel().rx.try_recv() {
+            Ok(message) => CommsOutcome::Success(Some(message)),
             Err(TryRecvError::Disconnected) => {
                 panic!("Channel from cartographer is disconnected. This should never happen.");
             }
-            Err(TryRecvError::Empty) => match inbox.recv_timeout(Duration::from_secs(1)) {
-                Ok(message) => CommsOutcome::Success(message),
+            Err(TryRecvError::Empty) => match self.cartographer_channel().rx.recv_timeout(Duration::from_secs(1)) {
+                Ok(message) => CommsOutcome::Success(Some(message)),
                 Err(RecvTimeoutError::Timeout) => {
                     panic!("Message from cartographer was not received within 1s.");
                 }

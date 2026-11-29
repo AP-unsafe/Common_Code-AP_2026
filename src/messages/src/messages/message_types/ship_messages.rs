@@ -1,8 +1,7 @@
-use crate::messages::info_types::{
-    actions::*, end_reason::EndReason, events::Event, letters::*, outcome::Outcome, rejections::Rejection,
-};
 use geometry::Map;
 use shared::*;
+
+use crate::messages::info_types::{Action, Delivered, EndReason, Event, Letter, Outcome, Rejection};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ShipToAdmiralty {
@@ -49,7 +48,7 @@ impl ShipToAdmiralty {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub enum AdmiraltyToShip {
+pub enum AdmiraltyToShip<T: Map + Clone + PartialEq + Eq> {
     /// Initializes a Ship before the first round begins, this is always the first message received by a Ship.
     Welcome {
         /// Unique identifier assigned to the receiving Ship.
@@ -60,7 +59,7 @@ pub enum AdmiraltyToShip {
 
         /// Game parameters defining the numerical rules.
         params: Params,
-        map: Map,
+        map: T,
         weather_seed: Seed,
     },
 

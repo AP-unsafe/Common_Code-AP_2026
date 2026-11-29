@@ -1,10 +1,19 @@
-use crate::{api::ship::ship::ShipChannelManager, messages::{AdmiraltyToShip, ShipToAdmiralty}};
+use std::time::Duration;
 
-use super::ship::AdmiraltyMessageManager;
+use crossbeam_channel::{RecvTimeoutError, TryRecvError, TrySendError};
+use geometry::Map;
 
-impl ShipMessageManager for ShipChannelManager {
+use crate::{
+    api::{
+        CommsOutcome,
+        ship::ship::{ShipChannelManager, ShipMessageManager},
+    },
+    messages::message_types::{AdmiraltyToShip, ShipToAdmiralty},
+};
+
+impl<T: Map + Clone + PartialEq + Eq> ShipMessageManager<T> for ShipChannelManager<T> {
     fn ship_to_admiralty_send(&self, message: ShipToAdmiralty) -> CommsOutcome<ShipToAdmiralty> {
-        match self.admiralty_channel.outbox().try_send(message) {
+        match self.admiralty_channel().tx.try_send(message) {
             Ok(_) => CommsOutcome::Success(None),
             Err(TrySendError::Full(_)) => {
                 println!("Channel to cartographer is full. Message dropped.");
@@ -16,15 +25,14 @@ impl ShipMessageManager for ShipChannelManager {
         }
     }
 
-    fn admiralty_to_ship_receive(&self) -> CommsOutcome<AdmiraltyToShip> {
-        let inbox = self.admiralty_channel.inbox();
-        match inbox.try_recv() {
-            Ok(message) => CommsOutcome::Success(message),
+    fn admiralty_to_ship_receive(&self) -> CommsOutcome<AdmiraltyToShip<T>> {
+        match self.admiralty_channel().rx.try_recv() {
+            Ok(message) => CommsOutcome::Success(Some(message)),
             Err(TryRecvError::Disconnected) => {
                 panic!("Channel from cartographer is disconnected. This should never happen.");
             }
-            Err(TryRecvError::Empty) => match inbox.recv_timeout(Duration::from_secs(1)) {
-                Ok(message) => CommsOutcome::Success(message),
+            Err(TryRecvError::Empty) => match self.admiralty_channel().rx.recv_timeout(Duration::from_secs(1)) {
+                Ok(message) => CommsOutcome::Success(Some(message)),
                 Err(RecvTimeoutError::Timeout) => {
                     panic!("Message from cartographer was not received within 1s.");
                 }

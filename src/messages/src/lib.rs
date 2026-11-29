@@ -5,7 +5,7 @@
 
 pub mod api;
 mod channels;
-mod messages;
+pub mod messages;
 
 // TODO:
 // - Docum

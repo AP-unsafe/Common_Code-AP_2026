@@ -1,5 +1,6 @@
-use crate::messages::info_types::{events::Event, letters::*};
 use shared::*;
+
+use crate::messages::info_types::{Event, Relayed};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum CartographerToAdmiralty {

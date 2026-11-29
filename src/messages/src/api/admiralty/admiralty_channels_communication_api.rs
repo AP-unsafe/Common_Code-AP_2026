@@ -1,33 +1,25 @@
 //! This module contains helper functions to help manage messages and channels
 
-use crossbeam_channel::{Receiver, RecvTimeoutError, Sender, TryRecvError, TrySendError, bounded};
-use std::{collections::HashMap, time::Duration};
+use crossbeam_channel::{Receiver, Sender, bounded};
+use geometry::Map;
+use shared::ShipId;
+use std::collections::HashMap;
 
-use crate::shared::ShipId;
-use crate::messages::message_types;
-use crate::messages::channels;
+use crate::api::admiralty::admirality::AdmiraltyChannelManager;
+use crate::api::admiralty::admiralty_channels_communication::ChannelsCreation;
+use crate::channels::{
+    AdmiraltyToCartographerChannel, AdmiraltyToShipChannel, CartographerToAdmiraltyChannel, ShipToAdmiraltyChannel,
+};
 
-/// Struct implemented by the Admiralty to organize communication and channels for every Ship and the cartographer.
-pub struct AdmiraltyChannelManager {
-    /// A HashMap that maps a ShipId to its respective channels that allow the Admiralty to communicate with that Ship.
-    ship_channels: HashMap<ShipId, AdmiraltyToShipChannel>,
+use crate::messages::message_types::{AdmiraltyToCartographer, AdmiraltyToShip, CartographerToAdmiralty, ShipToAdmiralty};
 
-    /// A channel that allows the Admiralty to communicate with the Cartographer.
-    cartographer_channel: AdmiraltyToCartographerChannel,
 
-    /// Maximum time (_milliseconds_) allowed for a ship to respond to a message from the Admiralty.
-    response_deadline: u64,
-
-    /// Maximum capacity of the channels used for communication between the Admiralty and the Ships or the Cartographer.
-    channel_capacity: usize,
-}
-
-impl ChannelsCreation for AdmiraltyChannelManager {
+impl<T: Map + Clone + PartialEq + Eq> ChannelsCreation<T> for AdmiraltyChannelManager<T> {
     /// Generates the tuple (Sender, Receiver) for the channel : **Admiralty -> Ship**
     fn generate_channels_admiralty_to_ship(
         channel_capacity: usize,
-    ) -> (Sender<AdmiraltyToShip>, Receiver<AdmiraltyToShip>) {
-        bounded::<AdmiraltyToShip>(channel_capacity)
+    ) -> (Sender<AdmiraltyToShip<T>>, Receiver<AdmiraltyToShip<T>>) {
+        bounded::<AdmiraltyToShip<T>>(channel_capacity)
     }
 
     /// Generates the tuple (Sender, Receiver) for the channel : **Ship -> Admiralty**
@@ -57,12 +49,12 @@ impl ChannelsCreation for AdmiraltyChannelManager {
     /// Returns two hashmaps in a tuple :
     /// 1. Contains the channels used by the Admiralty to talk to each ship.
     /// 2. Contains the channels used by each ship to talk to the Admiralty.
-    fn generate_ship_channels<T: Iterator<Item = ShipId>>(
-        ship_ids: T,
+    fn generate_ship_channels<U: Iterator<Item = ShipId>>(
+        ship_ids: U,
         channel_capacity: usize,
     ) -> (
-        HashMap<ShipId, ShipToAdmiraltyChannel>,
-        HashMap<ShipId, AdmiraltyToShipChannel>,
+        HashMap<ShipId, ShipToAdmiraltyChannel<T>>,
+        HashMap<ShipId, AdmiraltyToShipChannel<T>>,
     ) {
         let mut ship_to_admiralty_channels = HashMap::new();
         let mut admirality_to_ship_channels = HashMap::new();
@@ -92,12 +84,5 @@ impl ChannelsCreation for AdmiraltyChannelManager {
             CartographerToAdmiraltyChannel::new(from_cartographer_sender, to_cartographer_receiver),
             AdmiraltyToCartographerChannel::new(to_cartographer_sender, from_cartographer_receiver),
         )
-    }
-}
-
-impl ChannelsModifySettings for AdmiraltyChannelManager {
-    /// Updates the response deadline for the channels.
-    pub fn update_deadline(&mut self, new_deadline: u64) {
-        self.response_deadline = new_deadline;
     }
 }
