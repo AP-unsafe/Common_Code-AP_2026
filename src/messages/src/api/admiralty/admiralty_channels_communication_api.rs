@@ -13,7 +13,7 @@ pub struct AdmiraltyChannelManager {
     ship_channels: HashMap<ShipId, AdmiraltyToShipChannel>,
 
     /// A channel that allows the Admiralty to communicate with the Cartographer.
-    cartographer_channels: AdmiraltyToCartographerChannel,
+    cartographer_channel: AdmiraltyToCartographerChannel,
 
     /// Maximum time (_milliseconds_) allowed for a ship to respond to a message from the Admiralty.
     response_deadline: u64,

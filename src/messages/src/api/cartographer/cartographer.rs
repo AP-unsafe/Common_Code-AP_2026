@@ -1,31 +1,22 @@
-use crate::messages::message_types;
+use crate::{channels::CartographerToAdmiraltyChannel, messages::{AdmiraltyToCartographer, CartographerToAdmiralty}};
 
-/// Trait that defines helper functions for entities that have to manage messages from/to Admiralty
 #[allow(unused)]
-pub trait CartographerMessageManager {
-    /// Pause the game
-    pub fn pause();
+pub struct CartographerChannelManager {
+    /// A channel that allows the Admiralty to communicate with the Cartographer.
+    admiralty_channel: CartographerToAdmiraltyChannel,
 
-    /// Resume the game
-    pub fn resume();
+    /// Maximum time (_milliseconds_) allowed for a ship to respond to a message from the Admiralty.
+    response_deadline: u64,
 
-    /// Step the game
-    pub fn step();
-
-    /// Set the mode
-    pub fn set_mode();
-
-    /// Sep new deadline
-    pub fn set_deadline(new_deadline: u32);
-
-    /// Do nothing, skip the turn
-    pub fn expire_turn();
-
-    /// 
-    pub fn dump();
-
-    /// receive a complete snapshot for the Cartographer.
-    pub fn receive_state() -> Result<(), SendError<AdmiraltyToCartographer>>;
+    /// Maximum capacity of the channels used for communication between the Admiralty and the Ships or the Cartographer.
+    channel_capacity: usize,
 }
 
+/// Trait that defines helper functions for entities that have to manage messages from/to the Cartographer
+#[allow(unused)]
+pub trait CartographerMessageManager {
 
+    fn cartographer_to_admiralty_send(&self, message: CartographerToAdmiralty) -> CommsOutcome<CartographerToAdmiralty>;
+
+    fn admiralty_to_cartographer_receive(&self) -> CommsOutcome<AdmiraltyToCartographer>;
+}
