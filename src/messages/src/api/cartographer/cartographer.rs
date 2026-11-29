@@ -1,5 +1,7 @@
 use crate::{
-    api::CommsOutcome, channels::CartographerToAdmiraltyChannel, messages::message_types::{AdmiraltyToCartographer, CartographerToAdmiralty},
+    api::CommsOutcome,
+    channels::CartographerToAdmiraltyChannel,
+    messages::message_types::{AdmiraltyToCartographer, CartographerToAdmiralty},
 };
 
 #[allow(unused)]

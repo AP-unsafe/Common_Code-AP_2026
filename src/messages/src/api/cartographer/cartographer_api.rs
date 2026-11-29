@@ -3,7 +3,11 @@ use std::time::Duration;
 use crossbeam_channel::{RecvTimeoutError, TryRecvError, TrySendError};
 
 use crate::{
-    api::{CommsOutcome, cartographer::cartographer::{CartographerChannelManager, CartographerMessageManager}}, messages::message_types::{AdmiraltyToCartographer, CartographerToAdmiralty},
+    api::{
+        CommsOutcome,
+        cartographer::cartographer::{CartographerChannelManager, CartographerMessageManager},
+    },
+    messages::message_types::{AdmiraltyToCartographer, CartographerToAdmiralty},
 };
 
 impl CartographerMessageManager for CartographerChannelManager {

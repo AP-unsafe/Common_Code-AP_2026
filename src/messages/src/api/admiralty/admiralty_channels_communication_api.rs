@@ -11,8 +11,9 @@ use crate::channels::{
     AdmiraltyToCartographerChannel, AdmiraltyToShipChannel, CartographerToAdmiraltyChannel, ShipToAdmiraltyChannel,
 };
 
-use crate::messages::message_types::{AdmiraltyToCartographer, AdmiraltyToShip, CartographerToAdmiralty, ShipToAdmiralty};
-
+use crate::messages::message_types::{
+    AdmiraltyToCartographer, AdmiraltyToShip, CartographerToAdmiralty, ShipToAdmiralty,
+};
 
 impl<T: Map + Clone + PartialEq + Eq> ChannelsCreation<T> for AdmiraltyChannelManager<T> {
     /// Generates the tuple (Sender, Receiver) for the channel : **Admiralty -> Ship**

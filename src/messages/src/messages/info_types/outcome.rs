@@ -1,8 +1,6 @@
 use geometry::Cell;
 use shared::{Round, ShipId};
 
-
-
 #[derive(Copy, Clone, PartialEq, Eq, Debug)]
 pub struct ShipStanding {
     pub ship: ShipId,
