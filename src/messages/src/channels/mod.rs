@@ -1,4 +1,8 @@
+mod channel_communication;
 mod channel_types;
 
 #[allow(unused)]
 pub use channel_types::*;
+
+#[allow(unused)]
+pub use channel_communication::*;
