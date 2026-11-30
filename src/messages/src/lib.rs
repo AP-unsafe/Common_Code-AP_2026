@@ -4,7 +4,8 @@
 #![deny(missing_docs)]
 
 pub mod api;
-mod channels;
+pub mod channels;
+pub mod harness_prelude;
 pub mod messages;
 
 // TODO:
