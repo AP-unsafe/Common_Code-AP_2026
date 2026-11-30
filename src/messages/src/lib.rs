@@ -36,3 +36,10 @@ pub mod messages;
 // COMMOND RECEIVE API
 // --> SMISTA MSG
 // --> RETURN ...TO...
+
+// ISSUE SULL CHANNEL CLEAR
+// CHECK DEI SEND/RECV che sono mal scritti
+// le deadline sono fottute, usa Instant
+// Fai un trait ChanManager per fare tipo set deadline e set channelcap
+// Guarda che get_channels è pubblica
+// Usa BTREE per ship_channelsal posto di Hashmap

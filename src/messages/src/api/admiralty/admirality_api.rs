@@ -4,12 +4,11 @@ use shared::ShipId;
 use std::time::Duration;
 
 use crate::{
-    api::{
-        CommsOutcome,
-        admiralty::admirality::{AdmiraltyChannelManager, AdmiraltyMessageManager},
-    },
+    api::admiralty::admirality::{AdmiraltyChannelManager, AdmiraltyMessageManager},
     messages::message_types::{AdmiraltyToCartographer, AdmiraltyToShip, CartographerToAdmiralty, ShipToAdmiralty},
 };
+
+pub use crate::channels::CommsOutcome;
 
 impl<T: Map + Clone + PartialEq + Eq> AdmiraltyMessageManager<T> for AdmiraltyChannelManager<T> {
     /// Sends a message to every ship.
