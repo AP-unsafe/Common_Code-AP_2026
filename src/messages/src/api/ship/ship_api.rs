@@ -15,11 +15,12 @@ impl<T: Map + Clone + PartialEq + Eq> ShipMessageManager<T> for ShipChannelManag
         match self.admiralty_channel().tx.try_send(message) {
             Ok(_) => CommsOutcome::Success(None),
             Err(TrySendError::Full(_)) => {
-                println!("Channel to cartographer is full. Message dropped.");
+                println!("Channel to admiralty is full. Message dropped.");
                 CommsOutcome::Full
             }
             Err(TrySendError::Disconnected(_)) => {
-                panic!("Channel to cartographer is disconnected. This should never happen.");
+                println!("Channel to admiralty is disconnected.");
+                CommsOutcome::NonExistent
             }
         }
     }
@@ -28,15 +29,20 @@ impl<T: Map + Clone + PartialEq + Eq> ShipMessageManager<T> for ShipChannelManag
         match self.admiralty_channel().rx.try_recv() {
             Ok(message) => CommsOutcome::Success(Some(message)),
             Err(TryRecvError::Disconnected) => {
-                panic!("Channel from cartographer is disconnected. This should never happen.");
+                println!("Channel from admiralty is disconnected.");
+                CommsOutcome::NonExistent
             }
-            Err(TryRecvError::Empty) => match self.admiralty_channel().rx.recv_timeout(Duration::from_secs(1)) {
+            Err(TryRecvError::Empty) => match self.admiralty_channel().rx.recv_timeout(Duration::from_secs(10)) {
                 Ok(message) => CommsOutcome::Success(Some(message)),
                 Err(RecvTimeoutError::Timeout) => {
-                    panic!("Message from cartographer was not received within 1s.");
+                    println!(
+                        "Message from admiralty was not received within 10s. This can mean the admiralty is hanging."
+                    );
+                    CommsOutcome::TimeOut
                 }
                 Err(RecvTimeoutError::Disconnected) => {
-                    panic!("Channel from cartographer is disconnected. This should never happen.");
+                    println!("Channel from admiralty is disconnected. ");
+                    CommsOutcome::NonExistent
                 }
             },
         }
