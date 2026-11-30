@@ -1,11 +1,10 @@
 use geometry::Map;
 
-use crate::{
-    channels::ShipToAdmiraltyChannel,
-    messages::message_types::{AdmiraltyToShip, ShipToAdmiralty},
-};
+use crate::channels::channel_types::ShipToAdmiraltyChannel;
+use crate::messages::message_types::{AdmiraltyToShip, ShipToAdmiralty};
 
-pub use crate::channels::CommsOutcome;
+pub use crate::channels::channel_management::ChannelManager;
+pub use crate::messages::communication_utils::CommsOutcome;
 
 pub struct ShipChannelManager<T: Map + Clone + PartialEq + Eq> {
     /// A channel that allows the Admiralty to communicate with the Cartographer.

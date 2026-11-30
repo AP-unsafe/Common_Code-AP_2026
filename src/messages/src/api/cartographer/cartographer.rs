@@ -1,9 +1,8 @@
-use crate::{
-    channels::CartographerToAdmiraltyChannel,
-    messages::message_types::{AdmiraltyToCartographer, CartographerToAdmiralty},
-};
+use crate::channels::channel_types::CartographerToAdmiraltyChannel;
+use crate::messages::message_types::{AdmiraltyToCartographer, CartographerToAdmiralty};
 
-pub use crate::channels::CommsOutcome;
+pub use crate::channels::channel_management::ChannelManager;
+pub use crate::messages::communication_utils::CommsOutcome;
 
 #[allow(unused)]
 pub struct CartographerChannelManager {

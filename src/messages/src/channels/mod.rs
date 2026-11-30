@@ -1,8 +1,3 @@
-mod channel_communication;
-mod channel_types;
-
-#[allow(unused)]
-pub use channel_types::*;
-
-#[allow(unused)]
-pub use channel_communication::*;
+pub mod channel_generation;
+pub mod channel_management;
+pub mod channel_types;

@@ -1,14 +1,19 @@
 use geometry::Map;
+use shared::ShipId;
 
-use crate::{
-    api::{shared_channel_manager::ChannelManager, ship::ShipChannelManager},
-    channels::ShipToAdmiraltyChannel,
-};
+use crate::{api::ship::ShipChannelManager, channels::channel_generation::*};
+
+pub use crate::channels::channel_management::ChannelManager;
 
 impl<T: Map + Clone + PartialEq + Eq> ShipChannelManager<T> {
-    pub fn new(response_deadline: u64, channel_capacity: usize, admiralty_channel: ShipToAdmiraltyChannel<T>) -> Self {
+    pub fn new(
+        response_deadline: u64,
+        channel_capacity: usize,
+        channel_generator: ChannelGenerator<T>,
+        shipid: ShipId,
+    ) -> Self {
         Self {
-            admiralty_channel,
+            admiralty_channel: channel_generator.get_ship_endpoint(shipid),
             response_deadline,
             channel_capacity,
         }

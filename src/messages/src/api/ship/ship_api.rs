@@ -4,11 +4,12 @@ use crossbeam_channel::{RecvTimeoutError, TryRecvError, TrySendError};
 use geometry::Map;
 
 use crate::{
-    api::ship::ship::{ShipChannelManager, ShipMessageManager},
+    api::ship::{
+        CommsOutcome,
+        ship::{ShipChannelManager, ShipMessageManager},
+    },
     messages::message_types::{AdmiraltyToShip, ShipToAdmiralty},
 };
-
-pub use crate::channels::CommsOutcome;
 
 impl<T: Map + Clone + PartialEq + Eq> ShipMessageManager<T> for ShipChannelManager<T> {
     fn send_to_admiralty(&self, message: ShipToAdmiralty) -> CommsOutcome<ShipToAdmiralty> {

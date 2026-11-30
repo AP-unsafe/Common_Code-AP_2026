@@ -1,11 +1,15 @@
+use std::collections::BTreeMap;
+
 use geometry::Map;
 use shared::ShipId;
 
+use crate::channels::channel_types::{AdmiraltyToCartographerChannel, AdmiraltyToShipChannel};
 use crate::messages::message_types::{
     AdmiraltyToCartographer, AdmiraltyToShip, CartographerToAdmiralty, ShipToAdmiralty,
 };
 
-pub use crate::channels::CommsOutcome;
+pub use crate::channels::channel_management::ChannelManager;
+pub use crate::messages::communication_utils::CommsOutcome;
 
 /// Trait that the messaging system of the Admiralty has to implement in order to manage messages from/to the Ships and the Cartographer.
 pub trait AdmiraltyMessageManager<T: Map + Clone + PartialEq + Eq> {
@@ -21,4 +25,25 @@ pub trait AdmiraltyMessageManager<T: Map + Clone + PartialEq + Eq> {
     fn send_to_cartographer(&mut self, message: AdmiraltyToCartographer) -> CommsOutcome<AdmiraltyToCartographer>;
     /// Receives a message from the cartographer.
     fn receive_from_cartographer(&mut self) -> CommsOutcome<CartographerToAdmiralty>;
+}
+
+/// Struct that manages the channels used by the Admiralty to communicate with the Ships and the Cartographer.
+///
+/// Stores :
+/// - A BTreeMap that maps a ShipId to its respective channels that allow the Admiralty to communicate with that Ship.
+/// - A channel that allows the Admiralty to communicate with the Cartographer.
+/// - The maximum time (in milliseconds) allowed for a ship to respond to a message from the Admiralty.
+/// - The maximum capacity of the channels used for communication between the Admiralty and the Ships or the Cartographer.
+pub struct AdmiraltyChannelManager<T: Map + Clone + PartialEq + Eq> {
+    /// A BTreeMap that maps a ShipId to its respective channels that allow the Admiralty to communicate with that Ship.
+    pub(super) ship_channels: BTreeMap<ShipId, AdmiraltyToShipChannel<T>>,
+
+    /// A channel that allows the Admiralty to communicate with the Cartographer.
+    pub(super) cartographer_channel: AdmiraltyToCartographerChannel,
+
+    /// Maximum time (_milliseconds_) allowed for a ship to respond to a message from the Admiralty.
+    pub(super) response_deadline: u64,
+
+    /// Maximum capacity of the channels used for communication between the Admiralty and the Ships or the Cartographer.
+    pub(super) channel_capacity: usize,
 }

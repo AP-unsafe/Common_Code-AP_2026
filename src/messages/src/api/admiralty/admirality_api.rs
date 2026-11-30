@@ -5,13 +5,11 @@ use std::time::Duration;
 
 use crate::{
     api::{
-        admiralty::{AdmiraltyChannelManager, ChannelsCreation, admirality::AdmiraltyMessageManager},
-        shared_channel_manager::ChannelManager,
+        admiralty::{AdmiraltyChannelManager, admirality::AdmiraltyMessageManager},
+        ship::{ChannelManager, CommsOutcome},
     },
     messages::message_types::{AdmiraltyToCartographer, AdmiraltyToShip, CartographerToAdmiralty, ShipToAdmiralty},
 };
-
-pub use crate::channels::CommsOutcome;
 
 impl<T: Map + Clone + PartialEq + Eq> AdmiraltyMessageManager<T> for AdmiraltyChannelManager<T>
 where
@@ -155,7 +153,9 @@ where
             Err(TryRecvError::Empty) => match self.cartographer_channel.rx.recv_timeout(Duration::from_secs(1)) {
                 Ok(message) => CommsOutcome::Success(Some(message)),
                 Err(RecvTimeoutError::Timeout) => {
-                    println!("Message from cartographer was not received within 10s. This can mean the cartographer is hanging");
+                    println!(
+                        "Message from cartographer was not received within 10s. This can mean the cartographer is hanging"
+                    );
                     CommsOutcome::TimeOut
                 }
                 Err(RecvTimeoutError::Disconnected) => {

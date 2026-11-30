@@ -1,17 +1,18 @@
-use crate::channels::CartographerToAdmiraltyChannel;
+use geometry::Map;
 
-use super::super::shared_channel_manager::ChannelManager;
+use crate::api::ship::ChannelManager;
+use crate::channels::channel_generation::*;
 
 use super::CartographerChannelManager;
 
 impl CartographerChannelManager {
-    pub fn new(
+    pub fn new<T: Map + Clone + PartialEq + Eq>(
         response_deadline: u64,
         channel_capacity: usize,
-        admiralty_channel: CartographerToAdmiraltyChannel,
+        channel_generator: ChannelGenerator<T>,
     ) -> Self {
         Self {
-            admiralty_channel,
+            admiralty_channel: channel_generator.get_cartographer_endpoint(),
             response_deadline,
             channel_capacity,
         }
