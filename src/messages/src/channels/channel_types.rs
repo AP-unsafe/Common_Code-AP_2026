@@ -1,8 +1,5 @@
 use crossbeam_channel::{Receiver, Sender};
 use geometry::Map;
-use std::collections::BTreeMap;
-
-use shared::ShipId;
 
 use crate::messages::message_types::{
     AdmiraltyToCartographer, AdmiraltyToShip, CartographerToAdmiralty, ShipToAdmiralty,
@@ -69,25 +66,5 @@ pub struct AdmiraltyToCartographerChannel {
 impl AdmiraltyToCartographerChannel {
     pub fn new(tx: Sender<AdmiraltyToCartographer>, rx: Receiver<CartographerToAdmiralty>) -> Self {
         Self { tx, rx }
-    }
-}
-
-/// Endpoints generated for the other components.
-///
-/// The harness distributes each endpoint to its owner.
-pub struct GeneratedChannels<T: Map + Clone + PartialEq + Eq> {
-    /// Communication endpoints for each Ship.
-    pub ships: BTreeMap<ShipId, ShipToAdmiraltyChannel<T>>,
-
-    /// Communication endpoints for the Cartographer.
-    pub cartographer: CartographerToAdmiraltyChannel,
-}
-
-impl<T: Map + Clone + PartialEq + Eq> GeneratedChannels<T> {
-    pub fn new(
-        ships: BTreeMap<ShipId, ShipToAdmiraltyChannel<T>>,
-        cartographer: CartographerToAdmiraltyChannel,
-    ) -> Self {
-        Self { ships, cartographer }
     }
 }

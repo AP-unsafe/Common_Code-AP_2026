@@ -27,6 +27,15 @@ pub struct GeneratedChannels<T: Map + Clone + PartialEq + Eq> {
     pub cartographer: CartographerToAdmiraltyChannel,
 }
 
+impl<T: Map + Clone + PartialEq + Eq> GeneratedChannels<T> {
+    pub fn new(
+        ships: HashMap<ShipId, ShipToAdmiraltyChannel<T>>,
+        cartographer: CartographerToAdmiraltyChannel,
+    ) -> Self {
+        Self { ships, cartographer }
+    }
+}
+
 /// Trait that defines functions for creating channels
 pub trait ChannelsCreation<T: Map + Clone + PartialEq + Eq> {
     /// Generates the tuple (Sender, Receiver) for the channel : **Admiralty -> Ship**
