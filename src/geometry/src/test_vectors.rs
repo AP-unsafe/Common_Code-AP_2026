@@ -480,6 +480,46 @@ pub const CORNER_CASES: &[VisibilityCase] = &[VisibilityCase {
     ],
 }];
 
+/// Regression scenarios retained from the original `los.rs` tests.
+pub const REGRESSION_CASES: &[VisibilityCase] = &[
+    VisibilityCase {
+        name: "same_land_cell_with_zero_range",
+        radius: 0,
+        terrain: &[(Cell { q: 0, r: 0 }, Terrain::Island(IslandId(1)))],
+        vectors: &[VisibilityVector {
+            from: Cell { q: 0, r: 0 },
+            to: Cell { q: 0, r: 0 },
+            vision_range: 0,
+            expected: true,
+        }],
+    },
+    VisibilityCase {
+        name: "both_endpoints_are_land",
+        radius: 2,
+        terrain: &[
+            (Cell { q: 0, r: 0 }, Terrain::Cliff),
+            (Cell { q: 2, r: 0 }, Terrain::Island(IslandId(1))),
+        ],
+        vectors: &[VisibilityVector {
+            from: Cell { q: 0, r: 0 },
+            to: Cell { q: 2, r: 0 },
+            vision_range: 2,
+            expected: true,
+        }],
+    },
+    VisibilityCase {
+        name: "last_interior_sample_blocks_sight",
+        radius: 2,
+        terrain: &[(Cell { q: 1, r: 0 }, Terrain::Cliff)],
+        vectors: &[VisibilityVector {
+            from: Cell { q: -2, r: 0 },
+            to: Cell { q: 2, r: 0 },
+            vision_range: 4,
+            expected: false,
+        }],
+    },
+];
+
 /// Runs the public visibility vectors against a supplied `LoS` implementation.
 ///
 /// The supplied function is tested in both directions for every vector.
@@ -498,8 +538,9 @@ where
         .chain(OBSTACLE_CASES.iter())
         .chain(ISLAND_CASES.iter())
         .chain(SURROUNDED_CASES.iter())
-        .chain(CORNER_CASES.iter());
-
+        .chain(OUT_OF_MAP_CASES.iter())
+        .chain(CORNER_CASES.iter())
+        .chain(REGRESSION_CASES.iter());
     for case in visibility_cases {
         // Build a complete clear-water map.
         let mut cells: BTreeMap<Cell, Terrain> = Cell { q: 0, r: 0 }
