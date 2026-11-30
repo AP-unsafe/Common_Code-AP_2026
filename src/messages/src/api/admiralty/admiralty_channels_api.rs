@@ -3,10 +3,10 @@
 use crossbeam_channel::{Receiver, Sender, bounded};
 use geometry::Map;
 use shared::ShipId;
-use std::collections::HashMap;
+use std::collections::BTreeMap;
 
-use crate::api::admiralty::admirality::AdmiraltyChannelManager;
-use crate::api::admiralty::admiralty_channels_communication::ChannelsCreation;
+use crate::api::admiralty::AdmiraltyChannelManager;
+use crate::api::admiralty::admiralty_channels::ChannelsCreation;
 use crate::channels::{
     AdmiraltyToCartographerChannel, AdmiraltyToShipChannel, CartographerToAdmiraltyChannel, ShipToAdmiraltyChannel,
 };
@@ -14,6 +14,51 @@ use crate::channels::{
 use crate::messages::message_types::{
     AdmiraltyToCartographer, AdmiraltyToShip, CartographerToAdmiralty, ShipToAdmiralty,
 };
+
+use super::super::shared_channel_manager::ChannelManager;
+
+// impl<T: Map + Clone + PartialEq + Eq> GeneratedChannels<T> {
+//     pub fn new(
+//         ships: HashMap<ShipId, ShipToAdmiraltyChannel<T>>,
+//         cartographer: CartographerToAdmiraltyChannel,
+//     ) -> Self {
+//         Self { ships, cartographer }
+//     }
+// }
+
+impl<T: Map + Clone + PartialEq + Eq> AdmiraltyChannelManager<T> {
+    /// Creates a new instance of AdmiraltyChannelManager.
+    pub fn new<U: Iterator<Item = ShipId>>(
+        response_deadline: u64,
+        channel_capacity: usize,
+        ship_ids: U,
+    ) -> (Self, GeneratedChannels<T>) {
+        let (cartographer_to_admirality_channel, admirality_to_cartographer_channel) =
+            AdmiraltyChannelManager::<T>::generate_cartographer_channels(channel_capacity);
+
+        let (ship_to_admirality_channels, admirality_to_ship_channels) =
+            Self::generate_ship_channels(ship_ids, channel_capacity);
+
+        let channel_organizer = Self {
+            ship_channels: admirality_to_ship_channels,
+            cartographer_channel: admirality_to_cartographer_channel,
+            response_deadline,
+            channel_capacity,
+        };
+
+        let generated_channels = GeneratedChannels {
+            ships: ship_to_admirality_channels,
+            cartographer: cartographer_to_admirality_channel,
+        };
+
+        (channel_organizer, generated_channels)
+    }
+
+    /// Removes a ship from the BTreeMap of memorized (ShipId, AdmiraltyToShipChannel).
+    pub fn remove_ship(&mut self, ship_id: ShipId) {
+        self.ship_channels.remove(&ship_id);
+    }
+}
 
 impl<T: Map + Clone + PartialEq + Eq> ChannelsCreation<T> for AdmiraltyChannelManager<T> {
     /// Generates the tuple (Sender, Receiver) for the channel : **Admiralty -> Ship**
@@ -47,18 +92,18 @@ impl<T: Map + Clone + PartialEq + Eq> ChannelsCreation<T> for AdmiraltyChannelMa
     /// Generates the channels for each ship.
     ///
     /// # Returns
-    /// Returns two hashmaps in a tuple :
+    /// Returns two BTreeMap in a tuple :
     /// 1. Contains the channels used by the Admiralty to talk to each ship.
     /// 2. Contains the channels used by each ship to talk to the Admiralty.
     fn generate_ship_channels<U: Iterator<Item = ShipId>>(
         ship_ids: U,
         channel_capacity: usize,
     ) -> (
-        HashMap<ShipId, ShipToAdmiraltyChannel<T>>,
-        HashMap<ShipId, AdmiraltyToShipChannel<T>>,
+        BTreeMap<ShipId, ShipToAdmiraltyChannel<T>>,
+        BTreeMap<ShipId, AdmiraltyToShipChannel<T>>,
     ) {
-        let mut ship_to_admiralty_channels = HashMap::new();
-        let mut admirality_to_ship_channels = HashMap::new();
+        let mut ship_to_admiralty_channels = BTreeMap::new();
+        let mut admirality_to_ship_channels = BTreeMap::new();
 
         for ship_id in ship_ids {
             let (to_ship_sender, to_ship_receiver) = Self::generate_channels_admiralty_to_ship(channel_capacity);
@@ -85,5 +130,23 @@ impl<T: Map + Clone + PartialEq + Eq> ChannelsCreation<T> for AdmiraltyChannelMa
             CartographerToAdmiraltyChannel::new(from_cartographer_sender, to_cartographer_receiver),
             AdmiraltyToCartographerChannel::new(to_cartographer_sender, from_cartographer_receiver),
         )
+    }
+}
+
+impl<T: Map + Clone + PartialEq + Eq> ChannelManager for AdmiraltyChannelManager<T> {
+    fn set_response_deadline(&mut self, response_deadline: u64) {
+        self.response_deadline = response_deadline;
+    }
+
+    fn get_response_deadline(&self) -> u64 {
+        self.response_deadline
+    }
+
+    fn set_channel_capacity(&mut self, channel_capacity: usize) {
+        self.channel_capacity = channel_capacity;
+    }
+
+    fn get_channel_capacity(&self) -> usize {
+        self.channel_capacity
     }
 }
