@@ -11,7 +11,7 @@ pub use crate::channels::CommsOutcome;
 
 impl CartographerMessageManager for CartographerChannelManager {
     fn send_to_admiralty(&self, message: CartographerToAdmiralty) -> CommsOutcome<CartographerToAdmiralty> {
-        match self.admiralty_channel().tx.try_send(message) {
+        match self.admiralty_channel.tx.try_send(message) {
             Ok(_) => CommsOutcome::Success(None),
             Err(TrySendError::Full(_)) => {
                 println!("Channel to admiralty is full. Message dropped.");
@@ -24,12 +24,12 @@ impl CartographerMessageManager for CartographerChannelManager {
     }
 
     fn receive_from_admiralty(&self) -> CommsOutcome<AdmiraltyToCartographer> {
-        match self.admiralty_channel().rx.try_recv() {
+        match self.admiralty_channel.rx.try_recv() {
             Ok(message) => CommsOutcome::Success(Some(message)),
             Err(TryRecvError::Disconnected) => {
                 panic!("Channel from admiralty is disconnected. This should never happen.");
             }
-            Err(TryRecvError::Empty) => match self.admiralty_channel().rx.recv_timeout(Duration::from_secs(10)) {
+            Err(TryRecvError::Empty) => match self.admiralty_channel.rx.recv_timeout(Duration::from_secs(1)) {
                 Ok(message) => CommsOutcome::Success(Some(message)),
                 Err(RecvTimeoutError::Timeout) => {
                     println!(

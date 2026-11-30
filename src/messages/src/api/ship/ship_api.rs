@@ -12,7 +12,7 @@ pub use crate::channels::CommsOutcome;
 
 impl<T: Map + Clone + PartialEq + Eq> ShipMessageManager<T> for ShipChannelManager<T> {
     fn send_to_admiralty(&self, message: ShipToAdmiralty) -> CommsOutcome<ShipToAdmiralty> {
-        match self.admiralty_channel().tx.try_send(message) {
+        match self.admiralty_channel.tx.try_send(message) {
             Ok(_) => CommsOutcome::Success(None),
             Err(TrySendError::Full(_)) => {
                 println!("Channel to admiralty is full. Message dropped.");
@@ -26,13 +26,13 @@ impl<T: Map + Clone + PartialEq + Eq> ShipMessageManager<T> for ShipChannelManag
     }
 
     fn receive_from_admiralty(&self) -> CommsOutcome<AdmiraltyToShip<T>> {
-        match self.admiralty_channel().rx.try_recv() {
+        match self.admiralty_channel.rx.try_recv() {
             Ok(message) => CommsOutcome::Success(Some(message)),
             Err(TryRecvError::Disconnected) => {
                 println!("Channel from admiralty is disconnected.");
                 CommsOutcome::NonExistent
             }
-            Err(TryRecvError::Empty) => match self.admiralty_channel().rx.recv_timeout(Duration::from_secs(10)) {
+            Err(TryRecvError::Empty) => match self.admiralty_channel.rx.recv_timeout(Duration::from_secs(1)) {
                 Ok(message) => CommsOutcome::Success(Some(message)),
                 Err(RecvTimeoutError::Timeout) => {
                     println!(

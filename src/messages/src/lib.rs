@@ -42,4 +42,5 @@ pub mod messages;
 // le deadline sono fottute, usa Instant
 // Fai un trait ChanManager per fare tipo set deadline e set channelcap
 // Guarda che get_channels è pubblica
-// Usa BTREE per ship_channelsal posto di Hashmap
+//
+// GENERATEDCHANNEL FALLO NUOVO
