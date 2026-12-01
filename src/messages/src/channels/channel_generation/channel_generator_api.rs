@@ -98,6 +98,7 @@ impl<T: Map + Clone + PartialEq + Eq> ChannelGenerationInterface<T> for ChannelG
             }),
             ships_endpoints: ship_endpoints,
             cartographer_endpoint: Some(cartographer_endpoint),
+            channel_capacity,
         }
     }
 

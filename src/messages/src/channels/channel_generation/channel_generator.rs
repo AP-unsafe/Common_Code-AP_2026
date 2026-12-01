@@ -15,6 +15,7 @@ pub struct ChannelGenerator<T: Map + Clone + PartialEq + Eq> {
     pub(super) admiralty_endpoints: Option<AdmiraltyEndpoints<T>>,
     pub(super) ships_endpoints: BTreeMap<ShipId, ShipToAdmiraltyChannel<T>>,
     pub(super) cartographer_endpoint: Option<CartographerToAdmiraltyChannel>,
+    pub(crate) channel_capacity: usize,
 }
 
 pub(super) trait ChannelGeneration<T: Map + Clone + PartialEq + Eq> {
