@@ -9,7 +9,7 @@ impl CartographerChannelManager {
     pub fn new<T: Map + Clone + PartialEq + Eq>(
         response_deadline: u64,
         channel_capacity: usize,
-        channel_generator: ChannelGenerator<T>,
+        channel_generator: &mut ChannelGenerator<T>,
     ) -> Self {
         Self {
             admiralty_channel: channel_generator.get_cartographer_endpoint(),

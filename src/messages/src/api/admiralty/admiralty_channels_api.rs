@@ -9,10 +9,10 @@ use crate::channels::channel_management::ChannelManager;
 
 impl<T: Map + Clone + PartialEq + Eq> AdmiraltyChannelManager<T> {
     /// Creates a new instance of AdmiraltyChannelManager.
-    pub fn new<U: Iterator<Item = ShipId>>(
+    pub fn new(
         response_deadline: u64,
         channel_capacity: usize,
-        channel_generator: ChannelGenerator<T>,
+        channel_generator: &mut ChannelGenerator<T>,
     ) -> Self {
         let admiralty_enpoints = channel_generator.get_admiralty_endpoints();
 
