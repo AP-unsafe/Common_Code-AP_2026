@@ -15,6 +15,8 @@ pub fn generate<C: Chart>() {
     generr_water_connected::<C>();
     generr_placing_treasure::<C>();
     generr_solvable::<C>();
+
+    generate_ok::<C>();
 }
 
 /// Checks if step 2 of [`Chart::generate`] fails or succeeds correctly
@@ -391,4 +393,33 @@ pub fn generr_solvable<C: Chart>() {
 
     assert!(gen_chart.is_err());
     assert_eq!(gen_chart.err().unwrap(), GenError::Unsolvable);
+}
+
+/// Check wether a [`Chart::generates`] generates a [`Chart`] with default [`Params`]
+/// and doesn't just produce errors
+///
+/// # Panics
+///
+/// Panics if after 10_000 retires generation still fails
+pub fn generate_ok<C: Chart>() {
+    let mut rng = rand::rng();
+
+    let mut seed: u64 = rng.random();
+    let params = Params::default();
+
+    let mut max_retires: u16 = 10_000;
+    let mut gen_chart = C::generate(seed, &params);
+
+    while gen_chart.is_err() && max_retires > 0 {
+        gen_chart = C::generate(seed, &params);
+
+        seed = seed.saturating_add(1);
+        max_retires = max_retires.saturating_sub(1);
+
+        if seed == u64::MAX {
+            seed = rng.random();
+        }
+    }
+
+    assert!(gen_chart.is_ok());
 }
