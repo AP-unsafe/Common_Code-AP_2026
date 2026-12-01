@@ -1,59 +1,9 @@
-use super::{GenError, Outcome, Rejection, Report};
+use super::{GenError, Outcome};
 use geometry::{Cell, Map};
-use shared::{IslandId, Params, Round, Seed, ShipId};
+use messages::messages::info_types::Action;
+use shared::{IslandId, Params, Rejection, Report, Round, Seed, ShipId};
 use std::fmt::Debug;
-
-///
-#[non_exhaustive]
-#[derive(Copy, Clone, PartialEq, Eq, Debug)]
-#[deprecated(note = "Wait for https://github.com/SharedCode-UniTn-AP-2026/Common_Code-AP_2026/pull/64 to be merged")]
-pub enum Action {
-    ///
-    Move {
-        ///
-        to: Cell,
-    },
-    ///
-    Moor {
-        ///
-        island: IslandId,
-    },
-    ///
-    AskClue,
-    ///
-    Bombard {
-        ///
-        target: ShipId,
-    },
-    ///
-    ProposeAlliance {
-        ///
-        to: ShipId,
-    },
-    ///
-    AcceptAlliance {
-        ///
-        proposer: ShipId,
-    },
-    ///
-    BreakAlliance,
-    ///
-    Declare,
-    ///
-    Hold,
-}
-
-///
-#[deprecated(
-    note = "Implement once https://github.com/SharedCode-UniTn-AP-2026/AP-archipelago-protocol/issues/110 is defined"
-)]
-pub struct ShipView {}
-
-///
-#[deprecated(
-    note = "Implement once https://github.com/SharedCode-UniTn-AP-2026/AP-archipelago-protocol/issues/52 is defined"
-)]
-pub struct SpectatorView {}
+use views::{ShipView, SpectatorView};
 
 /// Trait for [`Chart`]
 pub trait Chart: Sized {
@@ -100,4 +50,7 @@ pub trait Chart: Sized {
 
     /// The current [`Round`]
     fn round(&self) -> Round;
+
+    /// Tells wether [`ShipId`] has been sunken
+    fn is_sunken(&self, ship_id: ShipId) -> bool;
 }
