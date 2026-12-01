@@ -15,7 +15,7 @@ impl<T: Map + Clone + PartialEq + Eq> ShipChannelManager<T> {
     }
 }
 
-impl<T: Map + Clone + PartialEq<Self> + Eq> ChannelManager for ShipChannelManager<T> {
+impl<T: Map + Clone + PartialEq + Eq> ChannelManager for ShipChannelManager<T> {
     fn get_response_deadline(&self) -> u64 {
         self.response_deadline
     }
