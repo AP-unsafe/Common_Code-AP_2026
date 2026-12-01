@@ -35,10 +35,6 @@ impl<T: Map + Clone + PartialEq + Eq> ChannelManager for AdmiraltyChannelManager
         self.response_deadline
     }
 
-    fn set_channel_capacity(&mut self, channel_capacity: usize) {
-        self.channel_capacity = channel_capacity;
-    }
-
     fn get_channel_capacity(&self) -> usize {
         self.channel_capacity
     }

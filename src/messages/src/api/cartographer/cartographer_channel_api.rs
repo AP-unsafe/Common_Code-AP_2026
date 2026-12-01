@@ -30,8 +30,4 @@ impl ChannelManager for CartographerChannelManager {
     fn set_response_deadline(&mut self, response_deadline: u64) {
         self.response_deadline = response_deadline;
     }
-
-    fn set_channel_capacity(&mut self, channel_capacity: usize) {
-        self.channel_capacity = channel_capacity;
-    }
 }
