@@ -86,7 +86,11 @@ impl<T: Map + Clone + PartialEq + Eq> ChannelGeneration<T> for ChannelGenerator<
 }
 
 impl<T: Map + Clone + PartialEq + Eq> ChannelGenerationInterface<T> for ChannelGenerator<T> {
-    fn generate_channels<U: Iterator<Item = ShipId>>(ship_ids: U, channel_capacity: usize) -> ChannelGenerator<T> {
+    fn generate_channels<U: Iterator<Item = ShipId>>(
+        ship_ids: U,
+        channel_capacity: usize,
+        channel_deadline: u64,
+    ) -> ChannelGenerator<T> {
         let (ship_endpoints, admirality_enpoints_ship) = Self::generate_ship_channels(ship_ids, channel_capacity);
         let (cartographer_endpoint, admirality_enpoint_cartographer) =
             Self::generate_cartographer_channels(channel_capacity);
@@ -99,6 +103,7 @@ impl<T: Map + Clone + PartialEq + Eq> ChannelGenerationInterface<T> for ChannelG
             ships_endpoints: ship_endpoints,
             cartographer_endpoint: Some(cartographer_endpoint),
             channel_capacity,
+            channel_deadline,
         }
     }
 

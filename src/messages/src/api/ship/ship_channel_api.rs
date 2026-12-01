@@ -6,10 +6,10 @@ use crate::{api::ship::ShipChannelManager, channels::channel_generation::*};
 pub use crate::channels::channel_management::ChannelManager;
 
 impl<T: Map + Clone + PartialEq + Eq> ShipChannelManager<T> {
-    pub fn new(response_deadline: u64, channel_generator: &mut ChannelGenerator<T>, shipid: ShipId) -> Self {
+    pub fn new(channel_generator: &mut ChannelGenerator<T>, shipid: ShipId) -> Self {
         Self {
             admiralty_channel: channel_generator.get_ship_endpoint(shipid),
-            response_deadline,
+            response_deadline: channel_generator.channel_deadline.clone(),
             channel_capacity: channel_generator.channel_capacity.clone(),
         }
     }
