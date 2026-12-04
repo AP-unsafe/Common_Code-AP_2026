@@ -220,10 +220,6 @@ impl Clue {
     ///   to `b`, using `times` as a multiplication factor for their
     ///   coordinate difference.
     ///
-    /// For `Nearer`, if `times` is less than `2`, the operation returns
-    /// `WeakenError::TimesTooLow`. If `a == b`, the original clue is
-    /// returned unchanged because there is no direction to scale along.
-    ///
     /// This method performs the transformation without evaluating whether
     /// the resulting clue is useful or has any matching cells. Only `Nearer`
     /// checks whether its newly generated cell is representable and within
@@ -243,7 +239,9 @@ impl Clue {
     /// Returns `WeakenError::OutsideMap` if the new `Nearer` cell is
     /// outside the map.
     ///
-    /// Return `WeakenError::TimesTooLow` if the `times` parameter is less than 2.
+    /// Returns `WeakenError::TimesTooLow` if the `times` parameter is less than 2.
+    ///
+    /// Returns `WeakenError::SameCoordinates` if the `times` clue a is equal to b.
     pub fn weaken(self, map_radius: u32, times: u32) -> Result<Clue, WeakenError> {
         match self {
             Clue::Within { centre, radius } => Ok(Clue::Within {
