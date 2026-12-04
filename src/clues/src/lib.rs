@@ -145,7 +145,7 @@ pub enum WeakenError {
     /// The new Nearer cell is outside the map.
     OutsideMap,
 
-    ///The time parameter is less than 2 or a == b, so the clue cannot be weakened.
+    ///The times parameter is less than 2.
     TimesTooLow,
 }
 
@@ -159,7 +159,7 @@ impl std::fmt::Display for WeakenError {
                 write!(f, "Nearer cell is outside the map")
             }
             WeakenError::TimesTooLow => {
-                write!(f, "Time parameter is less than 2 or a == b")
+                write!(f, "Times parameter is less than 2")
             }
         }
     }
@@ -214,8 +214,9 @@ impl Clue {
     ///   to `b`, using `times` as a multiplication factor for their
     ///   coordinate difference.
     ///
-    /// For `Nearer`, if `times` is less than `2` or `a == b`, the original
-    /// clue is returned unchanged.
+    /// For `Nearer`, if `times` is less than `2`, the operation returns
+    /// `WeakenError::TimesTooLow`. If `a == b`, the original clue is
+    /// returned unchanged because there is no direction to scale along.
     ///
     /// This method performs the transformation without evaluating whether
     /// the resulting clue is useful or has any matching cells. Only `Nearer`
@@ -235,6 +236,8 @@ impl Clue {
     ///
     /// Returns `WeakenError::OutsideMap` if the new `Nearer` cell is
     /// outside the map.
+    ///
+    /// Return `WeakenError::TimesTooLow` if the `times` parameter is less than 2.
     pub fn weaken(self, map_radius: u32, times: u32) -> Result<Clue, WeakenError> {
         match self {
             Clue::Within { centre, radius } => Ok(Clue::Within {
@@ -258,9 +261,10 @@ impl Clue {
                     return Err(WeakenError::TimesTooLow);
                 }
 
-                // If a == b, the clue cannot be weakened.
+                // If a == b, there is no direction to scale along.
+                // Return the original clue unchanged.
                 if a == b {
-                    return Err(WeakenError::TimesTooLow);
+                    return Ok(Clue::Nearer { a, b });
                 }
 
                 // Use i128 to safely handle the multiplication and addition.
