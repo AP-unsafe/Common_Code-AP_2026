@@ -144,6 +144,9 @@ pub enum WeakenError {
 
     /// The new Nearer cell is outside the map.
     OutsideMap,
+
+    ///The time parameter is less than 2 or a == b, so the clue cannot be weakened.
+    TimesTooLow,
 }
 
 impl std::fmt::Display for WeakenError {
@@ -154,6 +157,9 @@ impl std::fmt::Display for WeakenError {
             }
             WeakenError::OutsideMap => {
                 write!(f, "Nearer cell is outside the map")
+            }
+            WeakenError::TimesTooLow => {
+                write!(f, "Time parameter is less than 2 or a == b")
             }
         }
     }
@@ -249,12 +255,12 @@ impl Clue {
             Clue::Nearer { a, b } => {
                 // If times is 0 or 1, there is nothing to weaken.
                 if times < 2 {
-                    return Ok(self);
+                    return Err(WeakenError::TimesTooLow);
                 }
 
                 // If a == b, the clue cannot be weakened.
                 if a == b {
-                    return Ok(self);
+                    return Err(WeakenError::TimesTooLow);
                 }
 
                 // Use i128 to safely handle the multiplication and addition.

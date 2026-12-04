@@ -545,6 +545,29 @@ mod weaken_tests {
     }
 
     #[test]
+    fn nearer_with_small_times_returns_times_too_low() {
+        let map = create_empty_map(100);
+        let clue = Clue::Nearer {
+            a: cell(0, 0),
+            b: cell(4, 0),
+        };
+
+        // times = 0 and 1 are too small to weaken Nearer.
+        assert_eq!(clue.weaken(map.radius(), 0), Err(WeakenError::TimesTooLow));
+
+        assert_eq!(clue.weaken(map.radius(), 1), Err(WeakenError::TimesTooLow));
+
+        // times = 2 is the first valid weakening factor: b moves to (8, 0).
+        assert_eq!(
+            clue.weaken(map.radius(), 2),
+            Ok(Clue::Nearer {
+                a: cell(0, 0),
+                b: cell(8, 0),
+            })
+        );
+    }
+
+    #[test]
     fn nearer_same_a_and_b_is_not_weakened() {
         let map = create_empty_map(100);
         let clue = Clue::Nearer {
