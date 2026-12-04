@@ -147,6 +147,9 @@ pub enum WeakenError {
 
     ///The times parameter is less than 2.
     TimesTooLow,
+
+    ///Nearer clue cells have identical coordinates.
+    SameCoordinates,
 }
 
 impl std::fmt::Display for WeakenError {
@@ -160,6 +163,9 @@ impl std::fmt::Display for WeakenError {
             }
             WeakenError::TimesTooLow => {
                 write!(f, "Times parameter is less than 2")
+            }
+            WeakenError::SameCoordinates => {
+                write!(f, "Nearer clue cells have identical coordinates")
             }
         }
     }
@@ -256,18 +262,17 @@ impl Clue {
             }),
 
             Clue::Nearer { a, b } => {
-                // If times is 0 or 1, there is nothing to weaken.
+                // The time parameter must be at least 2.
                 if times < 2 {
                     return Err(WeakenError::TimesTooLow);
                 }
 
-                // If a == b, there is no direction to scale along.
-                // Return the original clue unchanged.
+                // Identical coordinates cannot be scaled in any direction.
                 if a == b {
-                    return Ok(Clue::Nearer { a, b });
+                    return Err(WeakenError::SameCoordinates);
                 }
 
-                // Use i128 to safely handle the multiplication and addition.
+                // Use i128 to safely handle multiplication and addition.
                 let k = i128::from(times);
 
                 let dir_q = i128::from(b.q) - i128::from(a.q);
@@ -276,7 +281,7 @@ impl Clue {
                 let new_q = i128::from(a.q) + k * dir_q;
                 let new_r = i128::from(a.r) + k * dir_r;
 
-                // Convert back to i32, returning an error if the coordinates overflow.
+                // Convert back to i32, returning an error if coordinates overflow.
                 let q = i32::try_from(new_q).map_err(|_| WeakenError::CoordinateOverflow)?;
 
                 let r = i32::try_from(new_r).map_err(|_| WeakenError::CoordinateOverflow)?;

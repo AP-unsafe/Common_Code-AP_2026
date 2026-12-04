@@ -119,8 +119,18 @@ mod common_tests {
                         continue;
                     }
 
-                    Err(error) => {
-                        panic!("{clue:?}, times {times}: unexpected error {error}");
+                    Err(WeakenError::SameCoordinates) => {
+                        assert!(
+                            matches!(&clue, Clue::Nearer { a, b } if a == b),
+                            "{clue:?}, times {times}: unexpected SameCoordinates"
+                        );
+
+                        assert!(
+                            times >= 2,
+                            "{clue:?}, times {times}: SameCoordinates with insufficient times"
+                        );
+
+                        continue;
                     }
                 };
 
@@ -583,16 +593,25 @@ mod weaken_tests {
     }
 
     #[test]
-    fn nearer_same_a_and_b_is_not_weakened() {
+    fn nearer_same_a_and_b_returns_error() {
         let map = create_empty_map(100);
+
         let clue = Clue::Nearer {
             a: cell(2, 3),
             b: cell(2, 3),
         };
 
-        // no direction to scale along, so the clue comes back unchanged
-        assert_eq!(clue.weaken(map.radius(), 5), Ok(clue));
-        assert_eq!(clue.weaken(map.radius(), u32::MAX), Ok(clue));
+        // times < 2 must return TimesTooLow,
+        // even when a and b have identical coordinates.
+        assert_eq!(clue.weaken(map.radius(), 0), Err(WeakenError::TimesTooLow));
+
+        assert_eq!(clue.weaken(map.radius(), 1), Err(WeakenError::TimesTooLow));
+
+        // Identical coordinates must return SameCoordinates
+        // when the time parameter is sufficient.
+        assert_eq!(clue.weaken(map.radius(), 5), Err(WeakenError::SameCoordinates));
+
+        assert_eq!(clue.weaken(map.radius(), u32::MAX), Err(WeakenError::SameCoordinates));
     }
 
     #[test]
