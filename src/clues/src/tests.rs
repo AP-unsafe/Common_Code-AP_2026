@@ -98,9 +98,17 @@ mod common_tests {
 
             // weakens the clues multiple times
             for times in [0, 1, 2, 3, 5] {
-                let Ok(weaker) = clue.weaken(map.radius(), times) else {
-                    assert!(matches!(clue, Clue::Nearer { .. }), "{clue:?}, times {times}");
-                    continue;
+                let weaker = match clue.weaken(map.radius(), times) {
+                    Ok(weaker) => weaker,
+                    Err(error) => {
+                        assert!(
+                            matches!(&clue, Clue::Nearer { .. }),
+                            "{clue:?}, times {times}: unexpected error {error}"
+                        );
+
+                        assert_eq!(error, WeakenError::OutsideMap);
+                        continue;
+                    }
                 };
                 let weaker_cells = true_cells(&map, weaker);
                 let lost: Vec<_> = original.difference(&weaker_cells).collect();
@@ -512,15 +520,12 @@ mod weaken_tests {
         assert_eq!(clue.weaken(map.radius(), 10), Ok(Clue::Nearer { a, b: cell(100, 0) }));
 
         // times = 11 -> b' = (110, 0): one step past the edge
-        assert_eq!(
-            clue.weaken(map.radius(), 11),
-            Err("Nearer: new cell is outside the map, reduce times param".into())
-        );
+        assert_eq!(clue.weaken(map.radius(), 11), Err(WeakenError::OutsideMap));
 
         // huge times must be an error too, not an overflow or a wrap
         assert_eq!(
             clue.weaken(map.radius(), u32::MAX),
-            Err("Nearer: coordinates overflow, reduce times param".into())
+            Err(WeakenError::CoordinateOverflow)
         );
     }
 
@@ -536,10 +541,7 @@ mod weaken_tests {
         assert_eq!(clue.weaken(map.radius(), 65), Ok(Clue::Nearer { a, b: cell(100, -55) }));
 
         // t = 66 -> (102, -56): outside
-        assert_eq!(
-            clue.weaken(map.radius(), 66),
-            Err("Nearer: new cell is outside the map, reduce times param".into())
-        );
+        assert_eq!(clue.weaken(map.radius(), 66), Err(WeakenError::OutsideMap));
     }
 
     #[test]
