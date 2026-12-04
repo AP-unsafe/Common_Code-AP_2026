@@ -118,7 +118,6 @@ mod common_tests {
                         assert!(times >= 2);
                         continue;
                     }
-
                     Err(WeakenError::SameCoordinates) => {
                         assert!(
                             matches!(&clue, Clue::Nearer { a, b } if a == b),
@@ -131,6 +130,9 @@ mod common_tests {
                         );
 
                         continue;
+                    }
+                    Err(error) => {
+                        panic!("{clue:?}, times {times}: unexpected error {error}");
                     }
                 };
 
