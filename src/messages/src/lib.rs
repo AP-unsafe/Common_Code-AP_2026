@@ -25,6 +25,9 @@ pub mod messages;
 // - (Opzionale) Implementare una logica di macchina a stati (come visto  lezione nel video) per ottimizzare il ciclo di vita dei messaggi
 //      Eg: Welcome ->RoundOpen / RoundOpen -> Result, Gameover / Result -> RoundOpen
 //
+// - (Opzionale) Implementare un sistema di Interrupt per i messaggi Admiralty-Cartographer
+// 
+// 
 // WAITING ON:
 // - ShipView
 // - SpectatorView
@@ -36,7 +39,7 @@ pub mod messages;
 // - Deadlines for the cartographer
 // - Added rejects TooManyClues and TooManyChars
 //
-// RIOMUOVERE
+// RIMUOVERE
 // fn set_response_deadline(&mut self, response_deadline: u64);
 // per re implementarlo con una funzione, attualmente:
 // - nel admiralty contraolla le deadline ma viene settato a mano

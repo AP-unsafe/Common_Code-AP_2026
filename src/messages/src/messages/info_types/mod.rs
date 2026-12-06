@@ -4,6 +4,7 @@ mod events;
 mod letters;
 mod outcome;
 mod rejections;
+mod report;
 
 #[allow(unused)]
 pub use actions::*;
@@ -17,3 +18,5 @@ pub use letters::*;
 pub use outcome::*;
 #[allow(unused)]
 pub use rejections::*;
+#[allow(unused)]
+pub use report::*;

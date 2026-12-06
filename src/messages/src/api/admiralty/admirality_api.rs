@@ -85,7 +85,13 @@ where
         if let Some(channel) = self.ship_channels.get(&ship_id) {
             let inbox = &channel.rx;
             match inbox.try_recv() {
-                Ok(message) => CommsOutcome::Success(Some(message)),
+                Ok(mut message) => {
+                    while let Ok(next_message) = inbox.try_recv() {
+                        message = next_message;
+                    }
+
+                    CommsOutcome::Success(Some(message))
+                }
                 Err(TryRecvError::Disconnected) => {
                     println!("Channel from ship {:?} is disconnected. ", ship_id);
 
