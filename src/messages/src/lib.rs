@@ -13,7 +13,6 @@ pub mod messages;
 // - Tetsts
 // - Change println! to logging
 // - Reflect changes in protocol
-// - Risolvere il problema dovuto ad admiralty che non pulisce il canale prima di ricevere un messaggio dalle navi
 // - Le deadline sono sbagliate -> Passare ad Instants con i timestamp
 // - La funzione set_response_deadline(&mut self, response_deadline: u64) è logicamente sbagliata e crea della confusione e andrebbe rimossa :
 //      Attualmente ...
