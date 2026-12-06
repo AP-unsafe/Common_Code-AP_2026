@@ -146,3 +146,24 @@ fn events_write_their_fields() {
         assert!(out.contains(expected), "missing {expected} in {out}");
     }
 }
+
+#[test]
+fn relayed_writes_sender_and_recipient() {
+    let out = capture(|| relayed(context(), ShipId(3), ShipId(1), "hello"));
+    for expected in [
+        r#""message":"relayed""#,
+        r#""from":3"#,
+        r#""to":1"#,
+        r#""text":"hello""#,
+    ] {
+        assert!(out.contains(expected), "missing {expected} in {out}");
+    }
+    assert!(!out.contains("clues"));
+}
+
+#[test]
+fn long_letters_are_cut() {
+    let text = "è".repeat(1000);
+    let out = capture(|| relayed(context(), ShipId(3), ShipId(1), &text));
+    assert_eq!(out.matches('è').count(), 256);
+}

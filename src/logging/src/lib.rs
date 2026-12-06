@@ -12,7 +12,7 @@ mod loggable;
 mod target;
 
 pub use context::{Dir, Fields, LogContext, Source};
-pub use events::{error, info, trace, warn};
+pub use events::{error, info, relayed, trace, warn};
 pub use init::{InitError, init, init_with};
 pub use loggable::Loggable;
 
