@@ -102,3 +102,47 @@ fn uses_one_target_per_source() {
         assert!(out.contains(&expected), "missing {expected} in {out}");
     }
 }
+
+#[test]
+fn each_function_writes_its_level() {
+    let ctx = context();
+    let out = capture(|| {
+        error(ctx, Fields::default(), "a");
+        warn(ctx, Fields::default(), "b");
+        info(ctx, Fields::default(), "c");
+        trace(ctx, Fields::default(), "d");
+    });
+    for expected in [
+        r#""level":"ERROR""#,
+        r#""level":"WARN""#,
+        r#""level":"INFO""#,
+        r#""level":"TRACE""#,
+    ] {
+        assert!(out.contains(expected), "missing {expected} in {out}");
+    }
+}
+
+#[test]
+fn events_write_their_fields() {
+    let fields = Fields {
+        cell: Some((3, -1)),
+        rejection: Some("NotMoored"),
+        reason: Some("HitRock"),
+        island: Some(2),
+        response: Some("Refused"),
+        ..Fields::default()
+    };
+    let out = capture(|| warn(LogContext::new(Source::Ship(ShipId(3))), fields, "refused"));
+    for expected in [
+        r#""message":"refused""#,
+        r#""target":"ship::3""#,
+        r#""cell_q":3"#,
+        r#""cell_r":-1"#,
+        r#""rejection":"NotMoored""#,
+        r#""reason":"HitRock""#,
+        r#""island":2"#,
+        r#""response":"Refused""#,
+    ] {
+        assert!(out.contains(expected), "missing {expected} in {out}");
+    }
+}
