@@ -10,5 +10,5 @@ mod init;
 mod loggable;
 
 pub use context::{Dir, LogContext, Source};
-pub use init::{InitError, init};
+pub use init::{InitError, init, init_with};
 pub use loggable::Loggable;
