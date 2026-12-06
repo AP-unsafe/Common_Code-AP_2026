@@ -3,7 +3,7 @@
 use std::io::Write;
 use std::sync::{Arc, Mutex};
 
-use ap_2026_common_code_logging::{Dir, LogContext, Loggable, Source, init_with};
+use ap_2026_common_code_logging::{LogContext, Loggable, Source, init_with};
 
 #[derive(Debug)]
 struct Ping;
@@ -34,12 +34,7 @@ fn writes_on_the_given_writer() {
     let writer = buffer.clone();
     assert!(init_with("debug", move || writer.clone()).is_ok());
 
-    Ping.log(LogContext {
-        source: Source::Admiralty,
-        round: None,
-        dir: Dir::Send,
-        ship: None,
-    });
+    Ping.log(LogContext::new(Source::Admiralty));
 
     let bytes = buffer.0.lock().expect("poisoned lock").clone();
     let output = String::from_utf8(bytes).expect("logs are UTF-8");

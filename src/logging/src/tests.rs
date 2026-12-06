@@ -1,0 +1,104 @@
+use std::io::Write;
+use std::sync::{Arc, Mutex};
+
+use shared::ShipId;
+use tracing_subscriber::EnvFilter;
+
+use crate::*;
+
+/// In-memory destination for the log lines.
+#[derive(Clone, Default)]
+struct Buffer(Arc<Mutex<Vec<u8>>>);
+
+impl Write for Buffer {
+    fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+        self.0.lock().expect("poisoned lock").extend_from_slice(bytes);
+        Ok(bytes.len())
+    }
+
+    fn flush(&mut self) -> std::io::Result<()> {
+        Ok(())
+    }
+}
+
+/// Runs `action` and returns what it logged on this thread.
+fn capture(action: impl FnOnce()) -> String {
+    let buffer = Buffer::default();
+    let writer = buffer.clone();
+    let subscriber = init::build(EnvFilter::new("trace"), move || writer.clone());
+    tracing::subscriber::with_default(subscriber, action);
+    let bytes = buffer.0.lock().expect("poisoned lock").clone();
+    String::from_utf8(bytes).expect("logs are UTF-8")
+}
+
+#[derive(Debug)]
+struct Bombard;
+
+impl Loggable for Bombard {
+    fn kind(&self) -> &'static str {
+        "Submit"
+    }
+
+    fn fields(&self) -> Fields {
+        Fields {
+            action: Some("Bombard"),
+            other_ship: Some(1),
+            ..Fields::default()
+        }
+    }
+}
+
+fn context() -> LogContext {
+    LogContext {
+        round: Some(12),
+        dir: Some(Dir::Recv),
+        ship: Some(ShipId(3)),
+        ..LogContext::new(Source::Admiralty)
+    }
+}
+
+#[test]
+fn message_has_standard_and_filterable_fields() {
+    let out = capture(|| Bombard.log(context()));
+    for expected in [
+        r#""level":"DEBUG""#,
+        r#""target":"admiralty""#,
+        r#""round":12"#,
+        r#""ship":3"#,
+        r#""dir":"recv""#,
+        r#""kind":"Submit""#,
+        r#""action":"Bombard""#,
+        r#""other_ship":1"#,
+        r#""msg":"Bombard""#,
+    ] {
+        assert!(out.contains(expected), "missing {expected} in {out}");
+    }
+}
+
+#[test]
+fn omits_missing_values() {
+    let out = capture(|| Bombard.log(LogContext::new(Source::Admiralty)));
+    for absent in [r#""round""#, r#""ship""#, r#""dir""#, r#""rejection""#] {
+        assert!(!out.contains(absent), "unexpected {absent} in {out}");
+    }
+}
+
+#[test]
+fn uses_one_target_per_source() {
+    let cases = [
+        (Source::Chart, "chart"),
+        (Source::Cartographer, "cartographer"),
+        (Source::Ship(ShipId(0)), "ship::0"),
+        (Source::Ship(ShipId(1)), "ship::1"),
+        (Source::Ship(ShipId(2)), "ship::2"),
+        (Source::Ship(ShipId(3)), "ship::3"),
+        (Source::Ship(ShipId(4)), "ship::4"),
+        (Source::Ship(ShipId(5)), "ship::5"),
+        (Source::Ship(ShipId(6)), "ship::unknown"),
+    ];
+    for (source, target) in cases {
+        let out = capture(|| Bombard.log(LogContext::new(source)));
+        let expected = format!(r#""target":"{target}""#);
+        assert!(out.contains(&expected), "missing {expected} in {out}");
+    }
+}

@@ -8,7 +8,11 @@
 mod context;
 mod init;
 mod loggable;
+mod target;
 
-pub use context::{Dir, LogContext, Source};
+pub use context::{Dir, Fields, LogContext, Source};
 pub use init::{InitError, init, init_with};
 pub use loggable::Loggable;
+
+#[cfg(test)]
+mod tests;
