@@ -167,3 +167,55 @@ fn long_letters_are_cut() {
     let out = capture(|| relayed(context(), ShipId(3), ShipId(1), &text));
     assert_eq!(out.matches('è').count(), 256);
 }
+
+#[test]
+fn round_and_game_write_only_counters() {
+    let out = capture(|| {
+        let mut game = GameScope::new();
+        let mut round = game.round(12);
+        round.accepted();
+        round.accepted();
+        round.rejected(context(), Fields::default());
+    });
+    let totals: Vec<&str> = out
+        .lines()
+        .filter(|line| line.contains(r#""message":"close""#) || line.contains("game summary"))
+        .collect();
+    assert_eq!(totals.len(), 2, "unexpected output: {out}");
+    for line in totals {
+        for expected in [r#""accepted":2"#, r#""rejected":1"#, r#""missed":0"#, r#""sunk":0"#] {
+            assert!(line.contains(expected), "missing {expected} in {line}");
+        }
+        assert!(!line.contains(r#""ship""#), "unexpected ship in {line}");
+    }
+}
+
+#[test]
+fn counting_and_logging_happen_together() {
+    let out = capture(|| {
+        let mut game = GameScope::new();
+        let mut round = game.round(12);
+        round.rejected(context(), Fields::default());
+        round.deadline_missed(context());
+        round.sunk(context(), Fields::default());
+    });
+    for expected in [
+        r#""message":"rejected""#,
+        r#""message":"deadline missed""#,
+        r#""message":"ship sunk""#,
+        r#""rejected":1"#,
+        r#""missed":1"#,
+        r#""sunk":1"#,
+    ] {
+        assert!(out.contains(expected), "missing {expected} in {out}");
+    }
+}
+
+#[test]
+fn ship_round_is_attached_to_events() {
+    let out = capture(|| {
+        let _round = ShipRound::enter(ShipId(2), 7);
+        trace(LogContext::new(Source::Ship(ShipId(2))), Fields::default(), "thinking");
+    });
+    assert!(out.contains(r#""n":7"#), "unexpected output: {out}");
+}
