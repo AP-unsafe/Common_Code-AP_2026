@@ -3,9 +3,15 @@
 #![deny(clippy::pedantic)]
 #![deny(missing_docs)]
 
+/// Communication interfaces for the Admiralty, Ships,
+/// and Cartographer.
 pub mod api;
+/// Channel types, generation, and management utilities.
 pub mod channels;
+/// Convenience re-exports of the types and interfaces
+/// required by the game harness.
 pub mod harness_prelude;
+/// Message definitions, protocol payloads, and communication outcomes.
 pub mod messages;
 
 // TODO:

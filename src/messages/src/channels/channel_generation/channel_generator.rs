@@ -1,3 +1,9 @@
+//! Defines the channel generation infrastructure used to establish
+//! communication between the Admiralty, Ships, and the Cartographer.
+//!
+//! Each bidirectional communication link consists of two independent
+//! bounded channels, one for each direction of communication.
+
 use std::collections::BTreeMap;
 
 use crossbeam_channel::{Receiver, Sender};
@@ -6,46 +12,110 @@ use shared::ShipId;
 
 use crate::{channels::channel_types::*, messages::message_types::*};
 
+/// Groups all communication endpoints owned by the Admiralty.
+///
+/// The Admiralty maintains a dedicated bidirectional communication
+/// link with each Ship and with the Cartographer.
+///
+/// The generic parameter `T` represents the map implementation
+/// used by the communication protocol.
 pub struct AdmiraltyEndpoints<T: Map + Clone + PartialEq + Eq> {
+    /// Communication endpoints for each Ship, indexed by its unique identifier.
     pub ships: BTreeMap<ShipId, AdmiraltyToShipChannel<T>>,
+
+    /// Communication endpoint for exchanging messages with the Cartographer.
     pub cartographer: AdmiraltyToCartographerChannel,
 }
 
+/// Generates and temporarily stores the communication endpoints
+/// required by all game participants.
+///
+/// Each endpoint is transferred to its corresponding participant
+/// when requested and removed from the generator's internal storage.
+///
+/// This ensures that each endpoint is assigned only once
+/// through the channel generation interface.
 pub struct ChannelGenerator<T: Map + Clone + PartialEq + Eq> {
+    /// Stores the Admiralty endpoints until they are assigned.
+    /// Becomes `None` after extraction.
     pub(super) admiralty_endpoints: Option<AdmiraltyEndpoints<T>>,
+
+    /// Stores the unassigned Ship endpoints, indexed by Ship identifier.
+    /// Each entry is removed when its endpoint is assigned.
     pub(super) ships_endpoints: BTreeMap<ShipId, ShipToAdmiraltyChannel<T>>,
+
+    /// Stores the Cartographer endpoint until it is assigned.
+    /// Becomes `None` after extraction.
     pub(super) cartographer_endpoint: Option<CartographerToAdmiraltyChannel>,
+
+    /// Maximum number of messages that each bounded channel can buffer.
     pub(crate) channel_capacity: usize,
+
+    /// Initial response deadline, expressed in milliseconds,
+    /// used to configure the Admiralty and Ship channel managers.
     pub(crate) channel_deadline: u64,
 }
 
+/// Internal interface for creating communication channels.
+///
+/// Provides low-level methods for generating unidirectional channels
+/// and combining their endpoints into bidirectional communication links.
 pub(super) trait ChannelGeneration<T: Map + Clone + PartialEq + Eq> {
-    /// Generates the tuple (Sender, Receiver) for the channel : **Admiralty -> Ship**
+    /// Creates a bounded channel for messages sent from the Admiralty
+    /// to a Ship.
+    ///
+    /// Returns the sender owned by the Admiralty and the receiver
+    /// owned by the Ship.
     fn generate_channels_admiralty_to_ship(
         channel_capacity: usize,
     ) -> (Sender<AdmiraltyToShip<T>>, Receiver<AdmiraltyToShip<T>>);
 
-    /// Generates the tuple (Sender, Receiver) for the channel : **Ship -> Admiralty**
+    /// Creates a bounded channel for messages sent from a Ship
+    /// to the Admiralty.
+    ///
+    /// Returns the sender owned by the Ship and the receiver
+    /// owned by the Admiralty.
     fn generate_channels_ship_to_admiralty(
         channel_capacity: usize,
     ) -> (Sender<ShipToAdmiralty>, Receiver<ShipToAdmiralty>);
 
-    /// Generates the tuple (Sender, Receiver) for the channel : **Admiralty -> Cartographer**
+    /// Creates a bounded channel for messages sent from the Admiralty
+    /// to the Cartographer.
+    ///
+    /// Returns the sender owned by the Admiralty and the receiver
+    /// owned by the Cartographer.
     fn generate_channels_admiralty_to_cartographer(
         channel_capacity: usize,
     ) -> (Sender<AdmiraltyToCartographer>, Receiver<AdmiraltyToCartographer>);
 
-    /// Generates the tuple (Sender, Receiver) for the channel : **Cartographer -> Admiralty**
+    /// Creates a bounded channel for messages sent from the Cartographer
+    /// to the Admiralty.
+    ///
+    /// Returns the sender owned by the Cartographer and the receiver
+    /// owned by the Admiralty.
     fn generate_channels_cartographer_to_admiralty(
         channel_capacity: usize,
     ) -> (Sender<CartographerToAdmiralty>, Receiver<CartographerToAdmiralty>);
 
-    /// Generates the channels for each ship.
+    /// Creates a dedicated bidirectional communication link between
+    /// the Admiralty and each Ship provided by the iterator.
+    ///
+    /// Each link consists of two independent bounded channels
+    /// with the same capacity.
+    ///
+    /// # Arguments
+    ///
+    /// * `ship_ids` - Iterator over the identifiers of participating Ships.
+    /// * `channel_capacity` - Maximum buffer capacity of each channel.
     ///
     /// # Returns
-    /// Returns two BTreeMaps in a tuple :
-    /// 1. Contains the channels used by the Admiralty to talk to each ship.
-    /// 2. Contains the channels used by each ship to talk to the Admiralty.
+    ///
+    /// A tuple containing two `BTreeMap` collections:
+    ///
+    /// 1. Endpoints owned by the Ships for communication with the Admiralty.
+    /// 2. Endpoints owned by the Admiralty for communication with each Ship.
+    ///
+    /// Both collections are indexed by `ShipId`.
     fn generate_ship_channels<U: Iterator<Item = ShipId>>(
         ship_ids: U,
         channel_capacity: usize,
@@ -54,18 +124,85 @@ pub(super) trait ChannelGeneration<T: Map + Clone + PartialEq + Eq> {
         BTreeMap<ShipId, AdmiraltyToShipChannel<T>>,
     );
 
-    /// Generates the channels for the cartographer.
+    /// Creates a bidirectional communication link between the
+    /// Admiralty and the Cartographer.
+    ///
+    /// The link consists of two bounded channels with the same capacity.
+    ///
+    /// # Returns
+    ///
+    /// A tuple containing:
+    ///
+    /// 1. The endpoint owned by the Cartographer.
+    /// 2. The endpoint owned by the Admiralty.
     fn generate_cartographer_channels(
         channel_capacity: usize,
     ) -> (CartographerToAdmiraltyChannel, AdmiraltyToCartographerChannel);
 }
+
+/// Public interface for generating and distributing communication
+/// endpoints to game participants.
+///
+/// Provides a high-level abstraction over channel creation,
+/// allowing participants to obtain their communication endpoints
+/// without manually constructing senders and receivers.
+///
+/// Each endpoint can be retrieved only once.
 pub trait ChannelGenerationInterface<T: Map + Clone + PartialEq + Eq> {
+    /// Initializes a channel generator containing all communication
+    /// endpoints required by the Admiralty, Ships, and Cartographer.
+    ///
+    /// Creates a dedicated bidirectional link for each Ship and
+    /// an additional link for the Cartographer.
+    ///
+    /// # Arguments
+    ///
+    /// * `ship_ids` - Iterator over the identifiers of participating Ships.
+    /// * `channel_capacity` - Maximum buffer capacity of each channel.
+    /// * `channel_deadline` - Initial response deadline in milliseconds.
+    ///
+    /// # Returns
+    ///
+    /// A channel generator containing all generated endpoints
+    /// and their associated configuration.
     fn generate_channels<U: Iterator<Item = ShipId>>(
         ship_ids: U,
         channel_capacity: usize,
         channel_deadline: u64,
     ) -> ChannelGenerator<T>;
+
+    /// Transfers ownership of all Admiralty communication endpoints
+    /// to the caller.
+    ///
+    /// Includes the endpoints associated with every generated Ship
+    /// and the Cartographer.
+    ///
+    /// # Panics
+    ///
+    /// Panics if the Admiralty endpoints have already been assigned.
     fn get_admiralty_endpoints(&mut self) -> AdmiraltyEndpoints<T>;
+
+    /// Transfers ownership of the communication endpoint associated
+    /// with the specified Ship to the caller.
+    ///
+    /// The endpoint is removed from the generator's internal collection
+    /// to prevent repeated assignment.
+    ///
+    /// # Arguments
+    ///
+    /// * `shipid` - Identifier of the Ship requesting its endpoint.
+    ///
+    /// # Panics
+    ///
+    /// Panics if the specified Ship identifier does not exist
+    /// or if its endpoint has already been assigned.
     fn get_ship_endpoint(&mut self, shipid: ShipId) -> ShipToAdmiraltyChannel<T>;
+
+    /// Transfers ownership of the Cartographer communication endpoint
+    /// to the caller.
+    ///
+    /// # Panics
+    ///
+    /// Panics if the Cartographer endpoint has already been assigned.
     fn get_cartographer_endpoint(&mut self) -> CartographerToAdmiraltyChannel;
 }
