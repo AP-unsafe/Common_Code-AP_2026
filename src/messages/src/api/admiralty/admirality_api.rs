@@ -1,6 +1,6 @@
 use crossbeam_channel::{RecvError, RecvTimeoutError, TryRecvError, TrySendError};
 use geometry::Map;
-use logging::{Dir, Fields, Loggable, Source, warn};
+use logging::{Dir, Fields, LogContext, Loggable, Source, warn};
 use shared::ShipId;
 use std::time::Instant;
 
@@ -133,7 +133,7 @@ impl<T: Map + Clone + PartialEq + Send> AdmiraltyMessageManager<T> for Admiralty
                 );
                 CommsOutcome::Full
             }
-            Err(TrySendError::Disconnected(_)) => self.disconnect_cartographer(Dir::Send),
+            Err(TrySendError::Disconnected(_)) => self.disconnect_cartographer(ctx),
         }
     }
 
@@ -144,7 +144,9 @@ impl<T: Map + Clone + PartialEq + Send> AdmiraltyMessageManager<T> for Admiralty
         match channel.rx.try_recv() {
             Ok(message) => Self::received_from_cartographer(message),
             Err(TryRecvError::Empty) => CommsOutcome::Success(None),
-            Err(TryRecvError::Disconnected) => self.disconnect_cartographer(Dir::Recv),
+            Err(TryRecvError::Disconnected) => {
+                self.disconnect_cartographer(log_context(Source::Admiralty, Dir::Recv, None, None))
+            }
         }
     }
 
@@ -154,7 +156,7 @@ impl<T: Map + Clone + PartialEq + Send> AdmiraltyMessageManager<T> for Admiralty
         };
         match channel.rx.recv() {
             Ok(message) => Self::received_from_cartographer(message),
-            Err(RecvError) => self.disconnect_cartographer(Dir::Recv),
+            Err(RecvError) => self.disconnect_cartographer(log_context(Source::Admiralty, Dir::Recv, None, None)),
         }
     }
 }
@@ -165,9 +167,9 @@ impl<T: Map + Clone + PartialEq + Send> AdmiraltyChannelManager<T> {
         CommsOutcome::Success(Some(message))
     }
 
-    fn disconnect_cartographer<M>(&mut self, dir: Dir) -> CommsOutcome<M> {
+    fn disconnect_cartographer<M>(&mut self, ctx: LogContext) -> CommsOutcome<M> {
         warn(
-            log_context(Source::Admiralty, dir, None, None),
+            ctx,
             Fields::default(),
             "Channel to cartographer is disconnected. The game continues without it.",
         );

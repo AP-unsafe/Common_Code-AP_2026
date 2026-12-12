@@ -9,7 +9,7 @@ use logging::init_with;
 use shared::{ShipId, TurnMode};
 
 mod common;
-use common::{round_open, submit};
+use common::{new_admiralty_to_cartographer, round_open, submit};
 
 #[derive(Clone, Default)]
 struct Buffer(Arc<Mutex<Vec<u8>>>);
@@ -59,6 +59,10 @@ fn assert_received<T>(outcome: &CommsOutcome<T>) {
 
 #[test]
 fn channel_managers_log_messages_and_failures() {
+    assert!(
+        std::env::var_os("RUST_LOG").is_none(),
+        "RUST_LOG is set and takes precedence over the level of this test. Unset it to run the test."
+    );
     let buffer = Buffer::default();
     let writer = buffer.clone();
     assert!(init_with("debug", move || writer.clone()).is_ok());
@@ -96,6 +100,14 @@ fn channel_managers_log_messages_and_failures() {
     drop(admiralty);
     assert!(matches!(
         cartographer.wait_receive_from_admiralty(),
+        CommsOutcome::NonExistent
+    ));
+
+    let (mut admiralty_without_cartographer, _ships, dropped_cartographer) =
+        generate_all_channel_managers::<DefaultMap>(1);
+    drop(dropped_cartographer);
+    assert!(matches!(
+        admiralty_without_cartographer.send_to_cartographer(new_admiralty_to_cartographer()),
         CommsOutcome::NonExistent
     ));
 
@@ -155,6 +167,10 @@ fn channel_managers_log_messages_and_failures() {
         value(cartographer_warning, "message"),
         Some("Channel from admiralty is disconnected.")
     );
+
+    let cartographer_gone_warning = only_line(&output, &[("level", "WARN"), ("target", "admiralty"), ("round", "1")]);
+    assert_eq!(value(cartographer_gone_warning, "dir"), Some("send"));
+    assert!(value(cartographer_gone_warning, "message").is_some_and(|text| text.contains("disconnected")));
 
     only_line(&output, &[("kind", "SetMode"), ("dir", "send")]);
     only_line(&output, &[("kind", "SetMode"), ("dir", "recv")]);
