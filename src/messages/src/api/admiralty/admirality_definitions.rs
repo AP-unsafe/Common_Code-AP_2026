@@ -22,6 +22,10 @@ pub trait AdmiraltyMessageManager<T: Map + Clone + PartialEq + Send> {
     /// Sending `RoundOpen` also starts that Ship's submission deadline. A disconnected
     /// Ship is removed from the Admiralty's channel map.
     ///
+    /// Before a `RoundOpen` is sent, the submissions the Ship left queued from earlier rounds
+    /// are discarded, so they do not take the place of the next round's submission. A
+    /// `RoundOpen` that returns `Full` leaves the queue untouched.
+    ///
     /// # Arguments
     ///
     /// * `ship_id` - Identifier of the destination Ship.
@@ -36,8 +40,12 @@ pub trait AdmiraltyMessageManager<T: Map + Clone + PartialEq + Send> {
 
     /// Receives a Ship's submission for its open round.
     ///
-    /// Submissions for another round are discarded while the open-round deadline is active.
-    /// A disconnected Ship is removed from the Admiralty's channel map.
+    /// Submissions for another round are discarded. Waiting stops at the open-round deadline,
+    /// after which only the submissions already queued at that moment are examined, so a Ship
+    /// that keeps sending cannot delay the return. A submission for the open round that was
+    /// queued before the deadline is still accepted. When any submissions were discarded, one
+    /// line with their count is printed. A disconnected Ship is removed from the Admiralty's
+    /// channel map.
     ///
     /// # Arguments
     ///

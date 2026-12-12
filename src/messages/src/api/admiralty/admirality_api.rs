@@ -15,6 +15,13 @@ impl<T: Map + Clone + PartialEq + Send> AdmiraltyMessageManager<T> for Admiralty
     fn send_to_ship(&mut self, ship_id: ShipId, message: AdmiraltyToShip<T>) -> CommsOutcome<AdmiraltyToShip<T>> {
         if let Some(channel) = self.ship_channels.get(&ship_id) {
             let open_round = OpenRound::starting_now(&message);
+            if open_round.is_some() && !channel.tx.is_full() {
+                for _ in 0..channel.rx.len() {
+                    if channel.rx.try_recv().is_err() {
+                        break;
+                    }
+                }
+            }
             match channel.tx.try_send(message) {
                 Ok(()) => {
                     if let Some(open_round) = open_round {
@@ -46,23 +53,39 @@ impl<T: Map + Clone + PartialEq + Send> AdmiraltyMessageManager<T> for Admiralty
         let open_round = self.open_rounds.remove(&ship_id);
         let deadline = open_round.map_or_else(Instant::now, |open_round| open_round.deadline);
 
-        loop {
-            match channel.rx.recv_deadline(deadline) {
-                Ok(message) => {
-                    let ShipToAdmiralty::Submit { round, .. } = &message;
-                    if open_round.is_some_and(|open_round| open_round.round == *round) {
-                        return CommsOutcome::Success(Some(message));
-                    }
-                    println!("Discarded submission for round {round} from ship {ship_id:?}, that round is not open.");
-                }
-                Err(RecvTimeoutError::Timeout) => return CommsOutcome::TimeOut,
-                Err(RecvTimeoutError::Disconnected) => {
-                    println!("Channel from ship {ship_id:?} is disconnected. ");
-                    self.remove_ship(ship_id);
-                    return CommsOutcome::NonExistent;
+        let is_open_round = |message: &ShipToAdmiralty| {
+            let ShipToAdmiralty::Submit { round, .. } = message;
+            open_round.is_some_and(|open_round| open_round.round == *round)
+        };
+        let mut discarded = 0_usize;
+        let outcome = 'receive: {
+            while Instant::now() < deadline {
+                match channel.rx.recv_deadline(deadline) {
+                    Ok(message) if is_open_round(&message) => break 'receive CommsOutcome::Success(Some(message)),
+                    Ok(_) => discarded += 1,
+                    Err(RecvTimeoutError::Timeout) => break,
+                    Err(RecvTimeoutError::Disconnected) => break 'receive CommsOutcome::NonExistent,
                 }
             }
+            for _ in 0..=channel.rx.len() {
+                match channel.rx.try_recv() {
+                    Ok(message) if is_open_round(&message) => break 'receive CommsOutcome::Success(Some(message)),
+                    Ok(_) => discarded += 1,
+                    Err(TryRecvError::Empty) => break,
+                    Err(TryRecvError::Disconnected) => break 'receive CommsOutcome::NonExistent,
+                }
+            }
+            CommsOutcome::TimeOut
+        };
+
+        if discarded > 0 {
+            println!("Discarded {discarded} submissions from ship {ship_id:?} that were not for the open round.");
         }
+        if matches!(outcome, CommsOutcome::NonExistent) {
+            println!("Channel from ship {ship_id:?} is disconnected. ");
+            self.remove_ship(ship_id);
+        }
+        outcome
     }
 
     fn send_to_cartographer(&mut self, message: AdmiraltyToCartographer) -> CommsOutcome<AdmiraltyToCartographer> {
