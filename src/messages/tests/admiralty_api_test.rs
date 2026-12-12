@@ -357,17 +357,18 @@ fn first_submission_counts() {
 
 #[test]
 fn flooding_ship_does_not_delay_the_timeout() {
-    let (mut adm, shp, _) = generate_all_channel_managers::<DefaultMap>(10);
-    let ship_channel = shp.get(&ShipId(0)).expect("ShipId non existent");
+    let mut generator = ChannelGenerator::<DefaultMap>::generate_channels(ShipId::ALL.into_iter(), 10);
+    let mut adm = AdmiraltyChannelManager::new(&mut generator);
+    let endpoint = generator.get_ship_endpoint(ShipId(0));
     adm.send_to_ship(ShipId(0), round_open(2, 100));
     let stop = AtomicBool::new(false);
 
     let (outcome, elapsed) = std::thread::scope(|scope| {
-        for _ in 0..4 {
+        for _ in 0..8 {
             scope.spawn(|| {
                 let started = Instant::now();
                 while !stop.load(Ordering::Relaxed) && started.elapsed() < Duration::from_secs(2) {
-                    ship_channel.send_to_admiralty(submit(1, 1));
+                    let _ = endpoint.tx.try_send(submit(1, 1));
                 }
             });
         }
