@@ -1,8 +1,10 @@
 use geometry::Map;
 use shared::{Params, Round, Seed, ShipId, TurnToken};
-use views::{Event, Rejection, ShipView};
+use views::{Event, MailRefused, Rejection, ShipView};
 
-use crate::messages::info_types::{Action, Delivered, EndReason, Letter, Outcome};
+use crate::messages::info_types::{
+    Action, Delivered, EndReason, Letter, MAX_CHARACTERS, MAX_CLUES, MAX_LETTERS, Outcome,
+};
 
 /// # Ship-to-Admiralty messages
 ///
@@ -27,6 +29,35 @@ pub enum ShipToAdmiralty {
         /// Letters to be relayed to other Ships (maximum 3 per submission).
         outbox: Vec<Letter>,
     },
+}
+
+impl ShipToAdmiralty {
+    /// Checks the letters of a submission against the letter limits.
+    ///
+    /// Reports the first limit broken. The number of letters is checked first,
+    /// then each letter in order, with its Clues checked before its text.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`MailRefused::TooMuchMessages`] when the outbox holds more than
+    /// [`MAX_LETTERS`] letters, [`MailRefused::TooMuchClues`] when a letter holds
+    /// more than [`MAX_CLUES`] Clues, and [`MailRefused::TooMuchCharacters`] when
+    /// a letter text holds more than [`MAX_CHARACTERS`] characters.
+    pub fn check_letters(&self) -> Result<(), MailRefused> {
+        let ShipToAdmiralty::Submit { outbox, .. } = self;
+        if outbox.len() > MAX_LETTERS {
+            return Err(MailRefused::TooMuchMessages);
+        }
+        for letter in outbox {
+            if letter.clues.len() > MAX_CLUES {
+                return Err(MailRefused::TooMuchClues);
+            }
+            if letter.text.chars().nth(MAX_CHARACTERS).is_some() {
+                return Err(MailRefused::TooMuchCharacters);
+            }
+        }
+        Ok(())
+    }
 }
 
 /// # Admiralty-to-Ship messages
