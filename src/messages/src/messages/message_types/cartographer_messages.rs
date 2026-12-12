@@ -48,6 +48,15 @@ pub enum CartographerToAdmiralty {
     Dump,
 }
 
+impl CartographerToAdmiralty {
+    pub(crate) fn ship(&self) -> Option<ShipId> {
+        match self {
+            CartographerToAdmiralty::ExpireTurn { ship } => Some(*ship),
+            _ => None,
+        }
+    }
+}
+
 impl fmt::Debug for CartographerToAdmiralty {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
@@ -104,6 +113,13 @@ pub enum AdmiraltyToCartographer {
         /// Letters relayed between Ships during the round.
         letters: Vec<Relayed>,
     },
+}
+
+impl AdmiraltyToCartographer {
+    pub(crate) fn round(&self) -> Round {
+        let AdmiraltyToCartographer::State { round, .. } = self;
+        *round
+    }
 }
 
 impl fmt::Debug for AdmiraltyToCartographer {

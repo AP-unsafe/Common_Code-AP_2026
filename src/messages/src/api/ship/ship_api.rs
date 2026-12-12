@@ -1,34 +1,48 @@
 use crossbeam_channel::TrySendError;
 use geometry::Map;
+use logging::{Dir, Fields, Loggable, Source, warn};
 
 use crate::{
-    api::ship::{
-        CommsOutcome,
-        ship_definitions::{ShipChannelManager, ShipMessageManager},
+    api::{
+        log_context,
+        ship::{
+            CommsOutcome,
+            ship_definitions::{ShipChannelManager, ShipMessageManager},
+        },
     },
     messages::message_types::{AdmiraltyToShip, ShipToAdmiralty},
 };
 
 impl<T: Map + Clone + PartialEq + Send> ShipMessageManager<T> for ShipChannelManager<T> {
     fn send_to_admiralty(&self, message: ShipToAdmiralty) -> CommsOutcome<ShipToAdmiralty> {
+        let ctx = log_context(
+            Source::Ship(self.ship_id),
+            Dir::Send,
+            Some(message.round()),
+            Some(self.ship_id),
+        );
+        message.log(ctx);
         match self.admiralty_channel.tx.try_send(message) {
             Ok(()) => CommsOutcome::Success(None),
             Err(TrySendError::Full(_)) => {
-                println!("Channel to admiralty is full. Message dropped.");
+                warn(ctx, Fields::default(), "Channel to admiralty is full. Message dropped.");
                 CommsOutcome::Full
             }
             Err(TrySendError::Disconnected(_)) => {
-                println!("Channel to admiralty is disconnected.");
+                warn(ctx, Fields::default(), "Channel to admiralty is disconnected.");
                 CommsOutcome::NonExistent
             }
         }
     }
 
     fn receive_from_admiralty(&self) -> CommsOutcome<AdmiraltyToShip<T>> {
+        let mut ctx = log_context(Source::Ship(self.ship_id), Dir::Recv, None, Some(self.ship_id));
         let Ok(message) = self.admiralty_channel.rx.recv() else {
-            println!("Channel from admiralty is disconnected.");
+            warn(ctx, Fields::default(), "Channel from admiralty is disconnected.");
             return CommsOutcome::NonExistent;
         };
+        ctx.round = message.round();
+        message.log(ctx);
         CommsOutcome::Success(Some(message))
     }
 }

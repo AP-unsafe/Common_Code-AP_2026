@@ -92,8 +92,6 @@ fn channel_function() {
 
     let res = shp.rx.try_recv().unwrap();
 
-    println!("Received message from Admiralty: {res:?}");
-
     assert_eq!(
         res,
         AdmiraltyToShip::GameOver {

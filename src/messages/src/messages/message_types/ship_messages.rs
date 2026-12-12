@@ -33,12 +33,17 @@ pub enum ShipToAdmiralty {
         /// Action the Ship intends to perform during the round.
         action: Action,
 
-        /// Letters to be relayed to other Ships (maximum 3 per submission).
+        /// Letters to be relayed to other Ships (at most [`MAX_LETTERS`] per submission).
         outbox: Vec<Letter>,
     },
 }
 
 impl ShipToAdmiralty {
+    pub(crate) fn round(&self) -> Round {
+        let ShipToAdmiralty::Submit { round, .. } = self;
+        *round
+    }
+
     /// Checks the letters of a submission against the letter limits.
     ///
     /// Reports the first limit broken. The number of letters is checked first,
@@ -188,6 +193,17 @@ pub enum AdmiraltyToShip<T: Map + Clone + PartialEq + Send> {
         /// Final game outcome, if available.
         outcome: Option<Outcome>,
     },
+}
+
+impl<T: Map + Clone + PartialEq + Send> AdmiraltyToShip<T> {
+    pub(crate) fn round(&self) -> Option<Round> {
+        match self {
+            AdmiraltyToShip::Welcome { .. } => None,
+            AdmiraltyToShip::RoundOpen { round, .. }
+            | AdmiraltyToShip::RoundResult { round, .. }
+            | AdmiraltyToShip::GameOver { round, .. } => Some(*round),
+        }
+    }
 }
 
 impl<T: Map + Clone + PartialEq + Send> fmt::Debug for AdmiraltyToShip<T> {

@@ -9,6 +9,15 @@
 //!
 //! The prelude is intended to be used in the harness that starts the game; if instead you are implementing a Ship, the Cartographer, or the Admiralty, you should import only the types and traits that you need from the crate, such as [`crate::api::ship::ShipMessageManager`] or [`crate::api::admiralty::AdmiraltyMessageManager`].
 //!
+//! # Logging
+//! The channel managers log every message they send or receive at `DEBUG` level, and every channel
+//! failure as a `WARN`. Components do not call `log()` on these messages, or each one would be
+//! written twice.
+//!
+//! A line with `dir` `send` records an attempt: if the message could not be sent, a `WARN` line follows.
+//! Submissions the Admiralty discards are counted in one `WARN` line and not logged one by one,
+//! and a `TimeOut` is not logged, because the Admiralty reports missed deadlines itself.
+//!
 //! # Examples
 //! A lot of the examples are in the `tests` folder, which is compiled and run as part of the crate's test suite.
 //!
@@ -92,17 +101,10 @@ pub mod harness_prelude;
 pub mod messages;
 
 // TODO:
-// - Change println! to logging
 // - (Opzionale) Implementare una logica di macchina a stati (come visto  lezione nel video) per ottimizzare il ciclo di vita dei messaggi
 //      Eg: Welcome ->RoundOpen / RoundOpen -> Result, Gameover / Result -> RoundOpen
-// - (Opzionale) Crea un helper per il retry di operazioni che falliscono per timeout
 //
 // - (Opzionale) Implementare un sistema di Interrupt per i messaggi Admiralty-Cartographer
-// - Fare un checker per le lettere
 //
 // REFLECT ON MAIN:
 // - Rejections moved inside RoundResult so that a ship recieves both
-//
-// WAITING ON:
-// - ShipView
-// - SpectatorView

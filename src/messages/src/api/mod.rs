@@ -7,3 +7,15 @@ mod channel_manager_generator;
 pub mod ship;
 
 pub use channel_manager_generator::generate_all_channel_managers;
+
+use logging::{Dir, LogContext, Source};
+use shared::{Round, ShipId};
+
+pub(crate) fn log_context(source: Source, dir: Dir, round: Option<Round>, ship: Option<ShipId>) -> LogContext {
+    LogContext {
+        round,
+        dir: Some(dir),
+        ship,
+        ..LogContext::new(source)
+    }
+}

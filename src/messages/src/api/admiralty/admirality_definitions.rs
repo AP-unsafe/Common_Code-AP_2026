@@ -24,7 +24,8 @@ pub trait AdmiraltyMessageManager<T: Map + Clone + PartialEq + Send> {
     ///
     /// Before a `RoundOpen` is sent, the submissions the Ship left queued from earlier rounds
     /// are discarded, so they do not take the place of the next round's submission. A
-    /// `RoundOpen` that returns `Full` leaves the queue untouched.
+    /// `RoundOpen` that returns `Full` leaves the queue untouched. Those discarded submissions
+    /// are not logged.
     ///
     /// # Arguments
     ///
@@ -44,7 +45,7 @@ pub trait AdmiraltyMessageManager<T: Map + Clone + PartialEq + Send> {
     /// after which only the submissions already queued at that moment are examined, so a Ship
     /// that keeps sending cannot delay the return. A submission for the open round that was
     /// queued before the deadline is still accepted. When any submissions were discarded, one
-    /// line with their count is printed. A disconnected Ship is removed from the Admiralty's
+    /// `WARN` line with their count is logged. A disconnected Ship is removed from the Admiralty's
     /// channel map.
     ///
     /// # Arguments
