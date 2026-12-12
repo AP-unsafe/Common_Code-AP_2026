@@ -12,6 +12,7 @@ pub use crate::messages::communication_utils::CommsOutcome;
 /// Manages the Ship's communication channel with the Admiralty.
 ///
 /// Stores:
+/// - The identifier of the Ship that owns the manager.
 /// - A channel that allows the Ship to communicate with the Admiralty.
 /// - The maximum capacity of the channels used for communication with the Admiralty.
 pub struct ShipChannelManager<T: Map + Clone + PartialEq + Send> {

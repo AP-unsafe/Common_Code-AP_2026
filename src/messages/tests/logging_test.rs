@@ -65,14 +65,12 @@ fn channel_managers_log_messages_and_failures() {
 
     let (mut admiralty, ships, cartographer) = generate_all_channel_managers::<DefaultMap>(3);
 
-    // Round 7: a RoundOpen and a submission travel between the Admiralty and Ship 2.
     let ship_two = &ships[&ShipId(2)];
     assert_sent(&admiralty.send_to_ship(ShipId(2), round_open(7, 1000)));
     assert_received(&ship_two.receive_from_admiralty());
     assert_sent(&ship_two.send_to_admiralty(submit(7, 7)));
     assert_received(&admiralty.receive_from_ship(ShipId(2)));
 
-    // Rounds 30 to 33: the channel to Ship 3 holds three messages, so round 33 finds it full.
     for round in 30..=32 {
         assert_sent(&admiralty.send_to_ship(ShipId(3), round_open(round, 1000)));
     }
@@ -81,7 +79,6 @@ fn channel_managers_log_messages_and_failures() {
         CommsOutcome::Full
     ));
 
-    // Round 42: Ship 4 also sent submissions for rounds 40 and 41.
     let ship_four = &ships[&ShipId(4)];
     assert_sent(&admiralty.send_to_ship(ShipId(4), round_open(42, 1000)));
     for round in 40..=42 {
@@ -89,7 +86,6 @@ fn channel_managers_log_messages_and_failures() {
     }
     assert_received(&admiralty.receive_from_ship(ShipId(4)));
 
-    // The Cartographer changes the mode and expires the turn of Ship 5.
     assert_sent(&cartographer.send_to_admiralty(CartographerToAdmiralty::SetMode {
         mode: TurnMode::Simultaneous,
     }));
@@ -97,35 +93,41 @@ fn channel_managers_log_messages_and_failures() {
     assert_received(&admiralty.try_receive_from_cartographer());
     assert_received(&admiralty.try_receive_from_cartographer());
 
+    drop(admiralty);
+    assert!(matches!(
+        cartographer.wait_receive_from_admiralty(),
+        CommsOutcome::NonExistent
+    ));
+
     let output = String::from_utf8(buffer.0.lock().expect("poisoned lock").clone()).expect("logs are UTF-8");
 
-    let sent = only_line(&output, &[("kind", "RoundOpen"), ("round", "7"), ("dir", "send")]);
-    assert_eq!(value(sent, "level"), Some("DEBUG"));
-    assert_eq!(value(sent, "target"), Some("admiralty"));
-    assert_eq!(value(sent, "ship"), Some("2"));
+    let round_open_sent = only_line(&output, &[("kind", "RoundOpen"), ("round", "7"), ("dir", "send")]);
+    assert_eq!(value(round_open_sent, "level"), Some("DEBUG"));
+    assert_eq!(value(round_open_sent, "target"), Some("admiralty"));
+    assert_eq!(value(round_open_sent, "ship"), Some("2"));
 
-    let received = only_line(&output, &[("kind", "RoundOpen"), ("round", "7"), ("dir", "recv")]);
-    assert_eq!(value(received, "level"), Some("DEBUG"));
-    assert_eq!(value(received, "target"), Some("ship::2"));
-    assert_eq!(value(received, "ship"), Some("2"));
+    let round_open_received = only_line(&output, &[("kind", "RoundOpen"), ("round", "7"), ("dir", "recv")]);
+    assert_eq!(value(round_open_received, "level"), Some("DEBUG"));
+    assert_eq!(value(round_open_received, "target"), Some("ship::2"));
+    assert_eq!(value(round_open_received, "ship"), Some("2"));
 
-    let submitted = only_line(&output, &[("kind", "Submit"), ("round", "7"), ("dir", "send")]);
-    assert_eq!(value(submitted, "target"), Some("ship::2"));
-    let accepted = only_line(&output, &[("kind", "Submit"), ("round", "7"), ("dir", "recv")]);
-    assert_eq!(value(accepted, "target"), Some("admiralty"));
-    assert_eq!(value(accepted, "ship"), Some("2"));
+    let submit_sent = only_line(&output, &[("kind", "Submit"), ("round", "7"), ("dir", "send")]);
+    assert_eq!(value(submit_sent, "target"), Some("ship::2"));
+    let submit_accepted = only_line(&output, &[("kind", "Submit"), ("round", "7"), ("dir", "recv")]);
+    assert_eq!(value(submit_accepted, "target"), Some("admiralty"));
+    assert_eq!(value(submit_accepted, "ship"), Some("2"));
 
-    let full = only_line(&output, &[("level", "WARN"), ("round", "33")]);
-    assert_eq!(value(full, "target"), Some("admiralty"));
-    assert_eq!(value(full, "dir"), Some("send"));
-    assert_eq!(value(full, "ship"), Some("3"));
-    assert!(value(full, "message").is_some_and(|text| text.contains("full")));
+    let full_warning = only_line(&output, &[("level", "WARN"), ("round", "33")]);
+    assert_eq!(value(full_warning, "target"), Some("admiralty"));
+    assert_eq!(value(full_warning, "dir"), Some("send"));
+    assert_eq!(value(full_warning, "ship"), Some("3"));
+    assert!(value(full_warning, "message").is_some_and(|text| text.contains("full")));
 
-    let discarded = only_line(&output, &[("level", "WARN"), ("round", "42")]);
-    assert_eq!(value(discarded, "target"), Some("admiralty"));
-    assert_eq!(value(discarded, "dir"), Some("recv"));
-    assert_eq!(value(discarded, "ship"), Some("4"));
-    assert!(value(discarded, "message").is_some_and(|text| text.contains("Discarded 2 submissions")));
+    let discard_warning = only_line(&output, &[("level", "WARN"), ("round", "42")]);
+    assert_eq!(value(discard_warning, "target"), Some("admiralty"));
+    assert_eq!(value(discard_warning, "dir"), Some("recv"));
+    assert_eq!(value(discard_warning, "ship"), Some("4"));
+    assert!(value(discard_warning, "message").is_some_and(|text| text.contains("Discarded 2 submissions")));
     for round in ["40", "41"] {
         let lines = lines_with(&output, &[("target", "admiralty"), ("dir", "recv"), ("round", round)]);
         assert_eq!(lines.len(), 0, "a discarded submission was logged: {lines:?}");
@@ -140,12 +142,19 @@ fn channel_managers_log_messages_and_failures() {
         ],
     );
 
-    let expiring = only_line(&output, &[("kind", "ExpireTurn"), ("dir", "send")]);
-    assert_eq!(value(expiring, "target"), Some("cartographer"));
-    assert_eq!(value(expiring, "ship"), Some("5"));
-    let expired = only_line(&output, &[("kind", "ExpireTurn"), ("dir", "recv")]);
-    assert_eq!(value(expired, "target"), Some("admiralty"));
-    assert_eq!(value(expired, "ship"), Some("5"));
+    let expire_turn_sent = only_line(&output, &[("kind", "ExpireTurn"), ("dir", "send")]);
+    assert_eq!(value(expire_turn_sent, "target"), Some("cartographer"));
+    assert_eq!(value(expire_turn_sent, "ship"), Some("5"));
+    let expire_turn_received = only_line(&output, &[("kind", "ExpireTurn"), ("dir", "recv")]);
+    assert_eq!(value(expire_turn_received, "target"), Some("admiralty"));
+    assert_eq!(value(expire_turn_received, "ship"), Some("5"));
+
+    let cartographer_warning = only_line(&output, &[("level", "WARN"), ("target", "cartographer")]);
+    assert_eq!(value(cartographer_warning, "dir"), Some("recv"));
+    assert_eq!(
+        value(cartographer_warning, "message"),
+        Some("Channel from admiralty is disconnected.")
+    );
 
     only_line(&output, &[("kind", "SetMode"), ("dir", "send")]);
     only_line(&output, &[("kind", "SetMode"), ("dir", "recv")]);

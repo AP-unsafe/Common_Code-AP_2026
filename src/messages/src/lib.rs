@@ -15,8 +15,10 @@
 //! written twice.
 //!
 //! A line with `dir` `send` records an attempt: if the message could not be sent, a `WARN` line follows.
-//! Submissions the Admiralty discards are counted in one `WARN` line and not logged one by one,
-//! and a `TimeOut` is not logged, because the Admiralty reports missed deadlines itself.
+//! The submissions that `receive_from_ship` discards are counted in one `WARN` line and not logged one by one.
+//! The old submissions removed when a `RoundOpen` is sent are not logged. A `TimeOut` is not logged,
+//! because the Admiralty reports missed deadlines itself. Once the disconnection of the Cartographer
+//! has been logged, later calls return `NonExistent` without another line.
 //!
 //! # Examples
 //! A lot of the examples are in the `tests` folder, which is compiled and run as part of the crate's test suite.
