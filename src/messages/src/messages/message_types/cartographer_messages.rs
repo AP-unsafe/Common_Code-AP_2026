@@ -84,7 +84,7 @@ impl Loggable for CartographerToAdmiralty {
 /// This message type implements [`Send`].
 ///
 /// `Debug` leaves out the `mode` of `State`, because the Protocol forbids logging
-/// the turn mode. It writes the number of letters in `letters` instead of their text.
+/// the turn mode. It writes the number of letters in `letters` instead of their contents.
 #[derive(PartialEq)]
 pub enum AdmiraltyToCartographer {
     /// Reports the complete game state and events for a round.

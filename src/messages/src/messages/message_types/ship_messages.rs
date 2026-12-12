@@ -17,8 +17,9 @@ use crate::messages::info_types::{
 /// A Ship submits its action and outgoing letters through [`ShipToAdmiralty::Submit`].
 /// This message type implements [`Send`].
 ///
-/// `Debug` writes the number of letters in `outbox` instead of their text, because
-/// the ships' letters are free text that the Admiralty relays without reading.
+/// `Debug` writes the number of letters in `outbox` instead of their contents, because
+/// a submission is logged before [`ShipToAdmiralty::check_letters`] and its letters can
+/// have any size.
 #[derive(PartialEq, Clone)]
 pub enum ShipToAdmiralty {
     /// Submits the Ship's action and outgoing letters for the current round.
@@ -116,10 +117,10 @@ impl Loggable for ShipToAdmiralty {
 /// The map type `T` must implement [`Map`], [`Clone`], [`PartialEq`], and [`Send`].
 /// This message type implements [`Send`].
 ///
-/// `Debug` leaves out the map and the weather seed of `Welcome`. The seed is
-/// forbidden by the Protocol, and a map has no bounded size: its radius can be any
-/// value up to `i32::MAX / 2`. `Debug` writes the number of letters in `RoundResult`
-/// instead of their text, for the same reason as [`ShipToAdmiralty`].
+/// `Debug` leaves out the weather seed of `Welcome` as a precaution, and its map to
+/// keep the log readable and to avoid a `Debug` bound on `T`. It writes the number of
+/// letters in `RoundResult` instead of their contents, because the Admiralty logs each
+/// letter it relays once.
 #[derive(PartialEq)]
 pub enum AdmiraltyToShip<T: Map + Clone + PartialEq + Send> {
     /// Initializes a Ship before the first round begins.
