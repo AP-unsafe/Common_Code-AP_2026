@@ -10,3 +10,15 @@ pub enum EndReason {
     /// The configured round limit was reached.
     RoundCap,
 }
+
+impl EndReason {
+    /// Returns the name of the variant, such as `Sunk`.
+    #[must_use]
+    pub fn name(self) -> &'static str {
+        match self {
+            EndReason::Sunk => "Sunk",
+            EndReason::Declared => "Declared",
+            EndReason::RoundCap => "RoundCap",
+        }
+    }
+}

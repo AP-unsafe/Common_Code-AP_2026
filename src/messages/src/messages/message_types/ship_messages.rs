@@ -1,4 +1,7 @@
+use std::fmt;
+
 use geometry::Map;
+use logging::{Fields, Loggable};
 use shared::{Params, Round, Seed, ShipId, TurnToken};
 use views::{Event, MailRefused, Rejection, ShipView};
 
@@ -13,7 +16,10 @@ use crate::messages::info_types::{
 ///
 /// A Ship submits its action and outgoing letters through [`ShipToAdmiralty::Submit`].
 /// This message type implements [`Send`].
-#[derive(Debug, PartialEq, Clone)]
+///
+/// `Debug` writes the number of letters in `outbox` instead of their text, because
+/// the ships' letters are free text that the Admiralty relays without reading.
+#[derive(PartialEq, Clone)]
 pub enum ShipToAdmiralty {
     /// Submits the Ship's action and outgoing letters for the current round.
     Submit {
@@ -60,6 +66,48 @@ impl ShipToAdmiralty {
     }
 }
 
+impl fmt::Debug for ShipToAdmiralty {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let ShipToAdmiralty::Submit {
+            round,
+            token,
+            action,
+            outbox,
+        } = self;
+        f.debug_struct("Submit")
+            .field("round", round)
+            .field("token", token)
+            .field("action", action)
+            .field("outbox", &outbox.len())
+            .finish()
+    }
+}
+
+impl Loggable for ShipToAdmiralty {
+    fn kind(&self) -> &'static str {
+        match self {
+            ShipToAdmiralty::Submit { .. } => "Submit",
+        }
+    }
+
+    fn fields(&self) -> Fields {
+        let ShipToAdmiralty::Submit { action, .. } = self;
+        let mut fields = Fields {
+            action: Some(action.name()),
+            ..Fields::default()
+        };
+        match *action {
+            Action::Move { to } => fields.cell = Some((to.q, to.r)),
+            Action::Moor { island } => fields.island = Some(island.0),
+            Action::Bombard { target } => fields.other_ship = Some(target.0),
+            Action::ProposeAlliance { to } => fields.other_ship = Some(to.0),
+            Action::AcceptAlliance { proposer } => fields.other_ship = Some(proposer.0),
+            Action::AskClue | Action::BreakAlliance | Action::Declare | Action::Hold => {}
+        }
+        fields
+    }
+}
+
 /// # Admiralty-to-Ship messages
 ///
 /// Messages sent by the Admiralty to a Ship during initialization, turn
@@ -67,7 +115,12 @@ impl ShipToAdmiralty {
 ///
 /// The map type `T` must implement [`Map`], [`Clone`], [`PartialEq`], and [`Send`].
 /// This message type implements [`Send`].
-#[derive(Debug, PartialEq)]
+///
+/// `Debug` leaves out the map and the weather seed of `Welcome`. The seed is
+/// forbidden by the Protocol, and a map has no bounded size: its radius can be any
+/// value up to `i32::MAX / 2`. `Debug` writes the number of letters in `RoundResult`
+/// instead of their text, for the same reason as [`ShipToAdmiralty`].
+#[derive(PartialEq)]
 pub enum AdmiraltyToShip<T: Map + Clone + PartialEq + Send> {
     /// Initializes a Ship before the first round begins.
     ///
@@ -134,4 +187,95 @@ pub enum AdmiraltyToShip<T: Map + Clone + PartialEq + Send> {
         /// Final game outcome, if available.
         outcome: Option<Outcome>,
     },
+}
+
+impl<T: Map + Clone + PartialEq + Send> fmt::Debug for AdmiraltyToShip<T> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            AdmiraltyToShip::Welcome {
+                ship, roster, params, ..
+            } => f
+                .debug_struct("Welcome")
+                .field("ship", ship)
+                .field("roster", roster)
+                .field("params", params)
+                .finish_non_exhaustive(),
+            AdmiraltyToShip::RoundOpen {
+                round,
+                deadline_ms,
+                view,
+                token,
+            } => f
+                .debug_struct("RoundOpen")
+                .field("round", round)
+                .field("deadline_ms", deadline_ms)
+                .field("view", view)
+                .field("token", token)
+                .finish(),
+            AdmiraltyToShip::RoundResult {
+                round,
+                events,
+                inbox,
+                rejected,
+            } => f
+                .debug_struct("RoundResult")
+                .field("round", round)
+                .field("events", events)
+                .field("inbox", &inbox.len())
+                .field("rejected", rejected)
+                .finish(),
+            AdmiraltyToShip::GameOver { round, reason, outcome } => f
+                .debug_struct("GameOver")
+                .field("round", round)
+                .field("reason", reason)
+                .field("outcome", outcome)
+                .finish(),
+        }
+    }
+}
+
+impl<T: Map + Clone + PartialEq + Send> Loggable for AdmiraltyToShip<T> {
+    fn kind(&self) -> &'static str {
+        match self {
+            AdmiraltyToShip::Welcome { .. } => "Welcome",
+            AdmiraltyToShip::RoundOpen { .. } => "RoundOpen",
+            AdmiraltyToShip::RoundResult { .. } => "RoundResult",
+            AdmiraltyToShip::GameOver { .. } => "GameOver",
+        }
+    }
+
+    fn fields(&self) -> Fields {
+        match self {
+            AdmiraltyToShip::RoundResult { rejected, .. } => Fields {
+                rejection: rejected.map(rejection_name),
+                ..Fields::default()
+            },
+            AdmiraltyToShip::GameOver { reason, .. } => Fields {
+                reason: Some(reason.name()),
+                ..Fields::default()
+            },
+            AdmiraltyToShip::Welcome { .. } | AdmiraltyToShip::RoundOpen { .. } => Fields::default(),
+        }
+    }
+}
+
+fn rejection_name(rejection: Rejection) -> &'static str {
+    match rejection {
+        Rejection::NotANeighbour => "NotANeighbour",
+        Rejection::OutsideArchipelago => "OutsideArchipelago",
+        Rejection::CellIsLand => "CellIsLand",
+        Rejection::CellOccupied => "CellOccupied",
+        Rejection::AgainstTheWind => "AgainstTheWind",
+        Rejection::NotMoored => "NotMoored",
+        Rejection::OutOfRange => "OutOfRange",
+        Rejection::NotVisible => "NotVisible",
+        Rejection::AlreadyAllied { .. } => "AlreadyAllied",
+        Rejection::NotAllied => "NotAllied",
+        Rejection::TargetHasSunk => "TargetHasSunk",
+        Rejection::NoBerth => "NoBerth",
+        Rejection::NoSuchProposal => "NoSuchProposal",
+        Rejection::IslandRefused => "IslandRefused",
+        Rejection::MailRefused => "MailRefused",
+        Rejection::RoundError => "RoundError",
+    }
 }
