@@ -14,6 +14,9 @@
 //! failure as a `WARN`. Components do not call `log()` on these messages, or each one would be
 //! written twice.
 //!
+//! Message lines show only the number of letters, so the Admiralty calls `logging::relayed` for
+//! each letter it relays.
+//!
 //! A line with `dir` `send` records an attempt: if the message could not be sent, a `WARN` line follows.
 //! The submissions that `receive_from_ship` discards are counted in one `WARN` line and not logged one by one.
 //! The old submissions removed when a `RoundOpen` is sent are not logged. A `TimeOut` is not logged,

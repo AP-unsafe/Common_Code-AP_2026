@@ -49,6 +49,14 @@ fn refuses_a_fifth_clue() {
 }
 
 #[test]
+fn reports_clues_before_characters() {
+    assert_eq!(
+        submission(vec![letter(5, &"a".repeat(257))]).check_letters(),
+        Err(MailRefused::TooMuchClues)
+    );
+}
+
+#[test]
 fn refuses_the_257th_character() {
     assert_eq!(
         submission(vec![letter(0, &"a".repeat(257))]).check_letters(),

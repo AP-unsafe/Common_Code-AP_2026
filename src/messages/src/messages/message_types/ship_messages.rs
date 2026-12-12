@@ -47,7 +47,8 @@ impl ShipToAdmiralty {
     /// Checks the letters of a submission against the letter limits.
     ///
     /// Reports the first limit broken. The number of letters is checked first,
-    /// then each letter in order, with its Clues checked before its text.
+    /// then each letter in order, with its Clues checked before its text. An error means the
+    /// Admiralty rejects the whole submission, action included.
     ///
     /// # Errors
     ///

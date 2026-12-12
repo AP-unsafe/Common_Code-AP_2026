@@ -23,9 +23,10 @@ pub trait AdmiraltyMessageManager<T: Map + Clone + PartialEq + Send> {
     /// Ship is removed from the Admiralty's channel map.
     ///
     /// Before a `RoundOpen` is sent, the submissions the Ship left queued from earlier rounds
-    /// are discarded, so they do not take the place of the next round's submission. A
-    /// `RoundOpen` that returns `Full` leaves the queue untouched. Those discarded submissions
-    /// are not logged.
+    /// are discarded, so they do not take the place of the next round's submission. The
+    /// Protocol asks for this ("Deadlines"), so an Admiralty does not need to drain the channel
+    /// itself. A `RoundOpen` that returns `Full` leaves the queue untouched. Those discarded
+    /// submissions are not logged.
     ///
     /// # Arguments
     ///
@@ -41,11 +42,13 @@ pub trait AdmiraltyMessageManager<T: Map + Clone + PartialEq + Send> {
 
     /// Receives a Ship's submission for its open round.
     ///
-    /// Submissions for another round are discarded. Waiting stops at the open-round deadline,
-    /// after which only the submissions already queued at that moment are examined, so a Ship
-    /// that keeps sending cannot delay the return. A submission for the open round that was
-    /// queued before the deadline is still accepted. When any submissions were discarded, one
-    /// `WARN` line with their count is logged. A disconnected Ship is removed from the Admiralty's
+    /// Submissions for another round are discarded. Waiting stops at the open-round deadline.
+    /// Once the deadline has passed, the method examines only the submissions queued at the
+    /// moment of the call, so a Ship that keeps sending cannot delay the return. It cannot tell
+    /// when a queued submission arrived, so one that arrived after the deadline but before the
+    /// call is accepted, although the Protocol discards it. The Admiralty should call this
+    /// method promptly after the deadline. When any submissions were discarded, one `WARN`
+    /// line with their count is logged. A disconnected Ship is removed from the Admiralty's
     /// channel map.
     ///
     /// # Arguments
