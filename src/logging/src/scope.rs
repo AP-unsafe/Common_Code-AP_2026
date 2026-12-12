@@ -1,6 +1,7 @@
 //! Spans and wide events.
 
 use shared::{Round, ShipId};
+use tracing::Span;
 use tracing::field::Empty;
 use tracing::span::EnteredSpan;
 
@@ -122,16 +123,34 @@ impl Drop for RoundScope<'_> {
     }
 }
 
-/// The open round of a ship. The span closes when this is dropped.
+/// The round of a ship.
+///
+/// It is `Send` and `Sync`: it can be a field of a ship that is built on one
+/// thread and run on another. Events carry the round number only while a guard
+/// returned by [`ShipRound::enter`] is alive. The span closes, writing its
+/// summary line, when the `ShipRound` and all its guards are dropped.
 pub struct ShipRound {
-    _span: EnteredSpan,
+    span: Span,
 }
 
 impl ShipRound {
-    /// Opens the span of round `n` on the thread of `ship`.
+    /// Creates the span of round `n` of `ship`, without entering it.
+    ///
+    /// The span has no parent: a new round never nests in the previous one,
+    /// even when the previous one is still entered. A `ShipRound` created
+    /// before [`crate::init`] writes nothing.
     #[must_use]
-    pub fn enter(ship: ShipId, n: Round) -> Self {
-        let span = with_target!(Source::Ship(ship), info_span!("round", n));
-        ShipRound { _span: span.entered() }
+    pub fn new(ship: ShipId, n: Round) -> Self {
+        let span = with_target!(Source::Ship(ship), info_span!(parent: None, "round", n));
+        ShipRound { span }
+    }
+
+    /// Enters the round on the current thread, until the returned guard is dropped.
+    ///
+    /// The guard owns its own handle to the span, so `self` can still be
+    /// borrowed mutably while it is alive. The guard is not `Send`: keep it in a
+    /// local variable, not in a field.
+    pub fn enter(&self) -> EnteredSpan {
+        self.span.clone().entered()
     }
 }
