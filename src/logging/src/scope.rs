@@ -30,12 +30,16 @@ impl GameScope {
         Self::default()
     }
 
-    /// Opens the Admiralty span of round `n`.
+    /// Opens the Admiralty span of round `n`, written as the `round` field.
+    ///
+    /// The round closes, and its summary line is written, when the returned
+    /// [`RoundScope`] is dropped: keep it in a variable for the whole round.
+    #[must_use = "the round closes as soon as the RoundScope is dropped"]
     pub fn round(&mut self, n: Round) -> RoundScope<'_> {
         let span = tracing::info_span!(
             target: "admiralty",
             "round",
-            n,
+            round = n,
             accepted = Empty,
             rejected = Empty,
             missed = Empty,
@@ -134,14 +138,15 @@ pub struct ShipRound {
 }
 
 impl ShipRound {
-    /// Creates the span of round `n` of `ship`, without entering it.
+    /// Creates the span of round `n` of `ship`, written as the `round` field,
+    /// without entering it.
     ///
     /// The span has no parent: a new round never nests in the previous one,
     /// even when the previous one is still entered. A `ShipRound` created
     /// before [`crate::init`] writes nothing.
     #[must_use]
     pub fn new(ship: ShipId, n: Round) -> Self {
-        let span = with_target!(Source::Ship(ship), info_span!(parent: None, "round", n));
+        let span = with_target!(Source::Ship(ship), info_span!(parent: None, "round", round = n));
         ShipRound { span }
     }
 
