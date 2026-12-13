@@ -143,17 +143,34 @@
 //! // the game line is written when `game` is dropped
 //! ```
 //!
-//! A ship, on its own thread: events written while [`ShipRound`] is alive
-//! carry the round number.
+//! A ship keeps its round in a field and enters it while it handles a message:
+//! events written meanwhile carry the round number. [`ShipRound`] is `Send`,
+//! so the ship can be built on one thread and run on another.
 //!
 //! ```
 //! use ap_2026_common_code_logging::{Fields, LogContext, ShipRound, Source, warn};
 //! use shared::ShipId;
 //!
-//! let me = ShipId(4);
-//! let _round = ShipRound::enter(me, 5);
-//! let ctx = LogContext::new(Source::Ship(me));
-//! warn(ctx, Fields::default(), "the island refused my request");
+//! struct MyShip {
+//!     me: ShipId,
+//!     round: Option<ShipRound>,
+//! }
+//!
+//! impl MyShip {
+//!     fn run(&mut self) {
+//!         for n in 1..=3 {
+//!             // On `RoundOpen`: the previous round closes here.
+//!             self.round = Some(ShipRound::new(self.me, n));
+//!             // While a message is handled.
+//!             let _in = self.round.as_ref().map(ShipRound::enter);
+//!             let ctx = LogContext::new(Source::Ship(self.me));
+//!             warn(ctx, Fields::default(), "the island refused my request");
+//!         }
+//!     }
+//! }
+//!
+//! let mut ship = MyShip { me: ShipId(4), round: None }; // built here...
+//! std::thread::spawn(move || ship.run()).join().unwrap(); // ...run there
 //! ```
 //!
 //! # Rules
@@ -162,6 +179,8 @@
 //! - Do not override [`Loggable::log`].
 //! - Build [`LogContext`] and [`Fields`] with `..`.
 //! - Never log the generation seed or the turn mode.
+//! - Create a [`ShipRound`] on `RoundOpen`, after [`init`], and keep the guard
+//!   of [`ShipRound::enter`] in a local variable.
 //!
 
 //! Do not change these

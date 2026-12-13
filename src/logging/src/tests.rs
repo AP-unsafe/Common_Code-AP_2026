@@ -214,8 +214,54 @@ fn counting_and_logging_happen_together() {
 #[test]
 fn ship_round_is_attached_to_events() {
     let out = capture(|| {
-        let _round = ShipRound::enter(ShipId(2), 7);
+        let round = ShipRound::new(ShipId(2), 7);
+        let _in = round.enter();
         trace(LogContext::new(Source::Ship(ShipId(2))), Fields::default(), "thinking");
     });
-    assert!(out.contains(r#""n":7"#), "unexpected output: {out}");
+    assert!(out.contains(r#""round":7"#), "unexpected output: {out}");
+}
+
+#[test]
+fn ship_round_is_send_and_sync() {
+    fn check<T: Send + Sync>() {}
+    check::<ShipRound>();
+}
+
+#[test]
+fn ship_rounds_do_not_nest() {
+    let me = ShipId(1);
+    let out = capture(|| {
+        let mut round: Option<ShipRound> = None;
+        for n in 1..=3 {
+            // `RoundOpen` arrives while the previous round is still entered.
+            let previous = round.as_ref().map(ShipRound::enter);
+            round = Some(ShipRound::new(me, n));
+            drop(previous);
+            let _in = round.as_ref().map(ShipRound::enter);
+            trace(LogContext::new(Source::Ship(me)), Fields::default(), "thinking");
+        }
+    });
+    for line in out.lines() {
+        // `span` and `spans` hold one round each, never more.
+        assert!(line.matches(r#""name":"round""#).count() <= 2, "nested rounds: {line}");
+    }
+    let closed = out.find(r#""message":"close""#).expect("round 1 closed");
+    let second = out.find(r#""round":2"#).expect("round 2 logged");
+    assert!(closed < second, "round 1 must close before round 2: {out}");
+}
+
+#[test]
+fn round_number_has_one_name() {
+    let out = capture(|| {
+        let mut game = GameScope::new();
+        let _admiralty = game.round(5);
+        let ship = ShipRound::new(ShipId(1), 5);
+        let _in = ship.enter();
+        trace(LogContext::new(Source::Ship(ShipId(1))), Fields::default(), "thinking");
+    });
+    // The game summary covers every round, so it has no round number.
+    for line in out.lines().filter(|line| !line.contains("game summary")) {
+        assert!(line.contains(r#""round":5"#), "round missing in {line}");
+        assert!(!line.contains(r#""n":"#), "old field name in {line}");
+    }
 }
