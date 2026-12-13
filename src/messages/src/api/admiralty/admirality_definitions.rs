@@ -62,6 +62,83 @@ pub trait AdmiraltyMessageManager<T: Map + Clone + PartialEq + Send> {
     /// * `CommsOutcome::NonExistent` when the Ship identifier is unknown or disconnected.
     fn receive_from_ship(&mut self, ship_id: ShipId) -> CommsOutcome<ShipToAdmiralty>;
 
+    /// Waits for a Ship's submission or a Cartographer command, whichever arrives first.
+    ///
+    /// Submissions are handled as in [`receive_from_ship`](Self::receive_from_ship), with the
+    /// same deadline. A command leaves the round open and does not move the deadline, so the next
+    /// call continues the wait. If a submission for the open round is first in the queue when a
+    /// command is also waiting, the submission is returned and the command stays queued. Once the
+    /// deadline has passed, commands also stay queued, for
+    /// [`try_receive_from_cartographer`](Self::try_receive_from_cartographer). If the Cartographer
+    /// disconnects, the wait continues on the Ship alone.
+    ///
+    /// Commands are returned without being applied. In particular:
+    ///
+    /// * `ExpireTurn` for `ship_id`: record `Action::Hold` and stop waiting for that Ship.
+    /// * `ExpireTurn` for another Ship whose submission is still awaited: record `Action::Hold` and
+    ///   do not wait for that Ship, because the command is returned only once. This applies even
+    ///   if its submission is already queued, since the Admiralty has not read it.
+    /// * `ExpireTurn` for a Ship whose round is not open, or whose submission was already
+    ///   received: ignore it.
+    /// * `ExpireTurn` carries no round, so one left over from an earlier turn would expire the
+    ///   next. Read the queued commands with `try_receive_from_cartographer`, ignore any
+    ///   `ExpireTurn` and apply the others. Do this before each `RoundOpen` in Sequential mode,
+    ///   and once before the first `RoundOpen` of the round in Simultaneous mode.
+    /// * `Pause` does not stop the deadline.
+    ///
+    /// # Arguments
+    ///
+    /// * `ship_id` - Identifier of the submitting Ship.
+    ///
+    /// # Returns
+    ///
+    /// * `CommsOutcome::Success(Some(ShipOrCartographer::Ship(message)))` for a submission
+    ///   matching the open round.
+    /// * `CommsOutcome::Success(Some(ShipOrCartographer::Cartographer(message)))` for a command.
+    /// * `CommsOutcome::TimeOut` when the deadline passes or no round is open.
+    /// * `CommsOutcome::NonExistent` when the Ship identifier is unknown or disconnected.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use std::collections::BTreeSet;
+    ///
+    /// use ap_2026_common_code_messages::harness_prelude::*;
+    /// use geometry::Map;
+    /// use shared::ShipId;
+    ///
+    /// /// Returns `None` when the Ship's action is `Hold`.
+    /// ///
+    /// /// `awaited` holds the Ships whose round is open and whose submission was not received yet.
+    /// /// The Admiralty adds a Ship to it after sending its `RoundOpen`.
+    /// fn wait_for_submission<T: Map + Clone + PartialEq + Send>(
+    ///     admiralty: &mut impl AdmiraltyMessageManager<T>,
+    ///     ship_id: ShipId,
+    ///     awaited: &mut BTreeSet<ShipId>,
+    ///     other_commands: &mut Vec<CartographerToAdmiralty>,
+    /// ) -> Option<ShipToAdmiralty> {
+    ///     while awaited.contains(&ship_id) {
+    ///         match admiralty.receive_from_ship_or_cartographer(ship_id) {
+    ///             CommsOutcome::Success(Some(ShipOrCartographer::Ship(submission))) => {
+    ///                 awaited.remove(&ship_id);
+    ///                 return Some(submission);
+    ///             }
+    ///             CommsOutcome::Success(Some(ShipOrCartographer::Cartographer(command))) => match command {
+    ///                 CartographerToAdmiralty::ExpireTurn { ship } => {
+    ///                     awaited.remove(&ship);
+    ///                 }
+    ///                 command => other_commands.push(command),
+    ///             },
+    ///             _ => {
+    ///                 awaited.remove(&ship_id);
+    ///             }
+    ///         }
+    ///     }
+    ///     None
+    /// }
+    /// ```
+    fn receive_from_ship_or_cartographer(&mut self, ship_id: ShipId) -> CommsOutcome<ShipOrCartographer>;
+
     /// Sends a message to the Cartographer.
     ///
     /// # Arguments
@@ -95,6 +172,15 @@ pub trait AdmiraltyMessageManager<T: Map + Clone + PartialEq + Send> {
     /// * `CommsOutcome::Success(Some(message))` when a message was received.
     /// * `CommsOutcome::NonExistent` when the Cartographer disconnected; the game should resume.
     fn wait_receive_from_cartographer(&mut self) -> CommsOutcome<CartographerToAdmiralty>;
+}
+
+/// A message returned by [`AdmiraltyMessageManager::receive_from_ship_or_cartographer`].
+#[derive(Debug, PartialEq, Clone)]
+pub enum ShipOrCartographer {
+    /// The Ship's submission for its open round.
+    Ship(ShipToAdmiralty),
+    /// A command from the Cartographer. The Ship's round is still open.
+    Cartographer(CartographerToAdmiralty),
 }
 
 /// # Admiralty channel manager
