@@ -589,3 +589,58 @@ fn disconnected_ship_ends_the_wait_for_both() {
     }
     assert!(start.elapsed() < Duration::from_secs(2));
 }
+
+#[test]
+fn pause_does_not_use_up_the_deadline() {
+    let (mut adm, _shp, cht) = generate_all_channel_managers::<DefaultMap>(10);
+    adm.send_to_ship(ShipId(0), round_open(1, 500));
+    let opened_at = Instant::now();
+    cht.send_to_admiralty(CartographerToAdmiralty::Pause);
+    assert!(matches!(
+        adm.receive_from_ship_or_cartographer(ShipId(0)),
+        CommsOutcome::Success(Some(ShipOrCartographer::Cartographer(CartographerToAdmiralty::Pause)))
+    ));
+
+    let paused_at = Instant::now();
+    std::thread::sleep(Duration::from_millis(700));
+    cht.send_to_admiralty(CartographerToAdmiralty::Resume);
+    assert!(matches!(
+        adm.wait_receive_from_cartographer(),
+        CommsOutcome::Success(Some(CartographerToAdmiralty::Resume))
+    ));
+    adm.extend_deadlines(paused_at.elapsed());
+
+    cht.send_to_admiralty(new_cartographer_to_admiralty());
+    assert!(matches!(
+        adm.receive_from_ship_or_cartographer(ShipId(0)),
+        CommsOutcome::Success(Some(ShipOrCartographer::Cartographer(_)))
+    ));
+    assert!(matches!(
+        adm.receive_from_ship_or_cartographer(ShipId(0)),
+        CommsOutcome::TimeOut
+    ));
+    assert!(opened_at.elapsed() >= Duration::from_millis(1150));
+}
+
+#[test]
+fn pause_does_not_reopen_an_expired_round() {
+    let (mut adm, _shp, cht) = generate_all_channel_managers::<DefaultMap>(10);
+    adm.send_to_ship(ShipId(0), round_open(1, 20));
+    std::thread::sleep(Duration::from_millis(200));
+    adm.extend_deadlines(Duration::from_millis(100));
+
+    cht.send_to_admiralty(new_cartographer_to_admiralty());
+    assert!(matches!(
+        adm.receive_from_ship_or_cartographer(ShipId(0)),
+        CommsOutcome::TimeOut
+    ));
+}
+
+#[test]
+fn unrepresentable_extension_keeps_the_deadline() {
+    let (mut adm, _shp, _cht) = generate_all_channel_managers::<DefaultMap>(10);
+    adm.send_to_ship(ShipId(0), round_open(1, 50));
+    adm.extend_deadlines(Duration::MAX);
+
+    assert!(matches!(adm.receive_from_ship(ShipId(0)), CommsOutcome::TimeOut));
+}

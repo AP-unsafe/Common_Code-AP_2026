@@ -2,7 +2,7 @@ use crossbeam_channel::{Receiver, RecvError, RecvTimeoutError, TryRecvError, Try
 use geometry::Map;
 use logging::{Dir, Fields, LogContext, Loggable, Source, warn};
 use shared::ShipId;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use crate::{
     api::{
@@ -128,6 +128,17 @@ impl<T: Map + Clone + PartialEq + Send> AdmiraltyMessageManager<T> for Admiralty
             CommsOutcome::Full => CommsOutcome::Full,
             CommsOutcome::TimeOut => CommsOutcome::TimeOut,
             CommsOutcome::NonExistent => CommsOutcome::NonExistent,
+        }
+    }
+
+    fn extend_deadlines(&mut self, by: Duration) {
+        let now = Instant::now();
+        for open_round in self.open_rounds.values_mut() {
+            if let Some(extended) = open_round.deadline.checked_add(by)
+                && extended >= now
+            {
+                open_round.deadline = extended;
+            }
         }
     }
 

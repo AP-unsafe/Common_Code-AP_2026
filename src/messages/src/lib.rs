@@ -73,7 +73,9 @@
 //! `receive_from_ship` does not return until the Ship answers or the deadline passes. To act on a command such as
 //! `ExpireTurn` before that, the Admiralty calls
 //! [`receive_from_ship_or_cartographer`](crate::api::admiralty::AdmiraltyMessageManager::receive_from_ship_or_cartographer),
-//! whose documentation has an example.
+//! whose documentation has an example. The example also handles `Pause` and `Resume`, using
+//! [`extend_deadlines`](crate::api::admiralty::AdmiraltyMessageManager::extend_deadlines) so that a pause does not
+//! use up the Ships' time.
 //!
 //! # Links
 //! Links to the most important types and traits that you will need to implement your component.

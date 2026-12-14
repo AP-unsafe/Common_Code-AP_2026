@@ -84,7 +84,8 @@ pub trait AdmiraltyMessageManager<T: Map + Clone + PartialEq + Send> {
     ///   next. Read the queued commands with `try_receive_from_cartographer`, ignore any
     ///   `ExpireTurn` and apply the others. Do this before each `RoundOpen` in Sequential mode,
     ///   and once before the first `RoundOpen` of the round in Simultaneous mode.
-    /// * `Pause` does not stop the deadline.
+    /// * `Pause` does not stop the deadlines by itself. Wait for `Resume`, then call
+    ///   [`extend_deadlines`](Self::extend_deadlines) with the length of the pause.
     ///
     /// # Arguments
     ///
@@ -100,8 +101,11 @@ pub trait AdmiraltyMessageManager<T: Map + Clone + PartialEq + Send> {
     ///
     /// # Examples
     ///
+    /// Waits for one Ship, and handles `ExpireTurn`, `Pause`, `Resume` and `Step` in the meantime.
+    ///
     /// ```
     /// use std::collections::BTreeSet;
+    /// use std::time::Instant;
     ///
     /// use ap_2026_common_code_messages::harness_prelude::*;
     /// use geometry::Map;
@@ -111,11 +115,12 @@ pub trait AdmiraltyMessageManager<T: Map + Clone + PartialEq + Send> {
     /// ///
     /// /// `awaited` holds the Ships whose round is open and whose submission was not received yet.
     /// /// The Admiralty adds a Ship to it after sending its `RoundOpen`.
+    /// /// `later` collects the commands to apply once the round is over.
     /// fn wait_for_submission<T: Map + Clone + PartialEq + Send>(
     ///     admiralty: &mut impl AdmiraltyMessageManager<T>,
     ///     ship_id: ShipId,
     ///     awaited: &mut BTreeSet<ShipId>,
-    ///     other_commands: &mut Vec<CartographerToAdmiralty>,
+    ///     later: &mut Vec<CartographerToAdmiralty>,
     /// ) -> Option<ShipToAdmiralty> {
     ///     while awaited.contains(&ship_id) {
     ///         match admiralty.receive_from_ship_or_cartographer(ship_id) {
@@ -127,7 +132,8 @@ pub trait AdmiraltyMessageManager<T: Map + Clone + PartialEq + Send> {
     ///                 CartographerToAdmiralty::ExpireTurn { ship } => {
     ///                     awaited.remove(&ship);
     ///                 }
-    ///                 command => other_commands.push(command),
+    ///                 CartographerToAdmiralty::Pause => wait_for_resume(admiralty, awaited, later),
+    ///                 command => later.push(command),
     ///             },
     ///             _ => {
     ///                 awaited.remove(&ship_id);
@@ -136,8 +142,49 @@ pub trait AdmiraltyMessageManager<T: Map + Clone + PartialEq + Send> {
     ///     }
     ///     None
     /// }
+    ///
+    /// /// Returns when the game resumes, with the deadlines moved by the length of the pause.
+    /// fn wait_for_resume<T: Map + Clone + PartialEq + Send>(
+    ///     admiralty: &mut impl AdmiraltyMessageManager<T>,
+    ///     awaited: &mut BTreeSet<ShipId>,
+    ///     later: &mut Vec<CartographerToAdmiralty>,
+    /// ) {
+    ///     let paused_at = Instant::now();
+    ///     // Any other outcome means that the Cartographer has disconnected, so the game resumes.
+    ///     while let CommsOutcome::Success(Some(command)) = admiralty.wait_receive_from_cartographer() {
+    ///         match command {
+    ///             CartographerToAdmiralty::Resume => break,
+    ///             CartographerToAdmiralty::Step => {
+    ///                 // Finish the open round, then pause again.
+    ///                 later.push(CartographerToAdmiralty::Pause);
+    ///                 break;
+    ///             }
+    ///             CartographerToAdmiralty::Pause => {}
+    ///             CartographerToAdmiralty::ExpireTurn { ship } => {
+    ///                 awaited.remove(&ship);
+    ///             }
+    ///             command => later.push(command),
+    ///         }
+    ///     }
+    ///     admiralty.extend_deadlines(paused_at.elapsed());
+    /// }
     /// ```
     fn receive_from_ship_or_cartographer(&mut self, ship_id: ShipId) -> CommsOutcome<ShipOrCartographer>;
+
+    /// Moves the deadlines of the open rounds forward by `by`.
+    ///
+    /// Call it when the game resumes, with the time elapsed since the pause began, so the pause
+    /// does not use up the Ships' time. Rounds whose deadline had already passed `by` ago, when the
+    /// pause began, keep their deadline. The Ships are not told about the new deadline.
+    ///
+    /// [`receive_from_ship_or_cartographer`](Self::receive_from_ship_or_cartographer) has an
+    /// example that handles `Pause` and `Resume`.
+    ///
+    /// # Arguments
+    ///
+    /// * `by` - Length of the pause. A deadline that would be too far away for an [`Instant`] is
+    ///   left unchanged.
+    fn extend_deadlines(&mut self, by: Duration);
 
     /// Sends a message to the Cartographer.
     ///
