@@ -28,6 +28,7 @@ impl<T: Map + Clone + PartialEq + Send> ShipChannelManager<T> {
     /// Panics if `shipid` is unknown or its endpoint has already been assigned.
     pub fn new(channel_generator: &mut ChannelGenerator<T>, shipid: ShipId) -> Self {
         Self {
+            ship_id: shipid,
             admiralty_channel: channel_generator.get_ship_endpoint(shipid),
             channel_capacity: channel_generator.channel_capacity,
         }

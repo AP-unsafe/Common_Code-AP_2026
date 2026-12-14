@@ -1,6 +1,17 @@
 use clues::Clue;
 use shared::{Round, ShipId};
 
+/// Maximum number of letters in the outbox of one submission.
+pub const MAX_LETTERS: usize = 3;
+
+/// Maximum number of Clues in one letter.
+pub const MAX_CLUES: usize = 4;
+
+/// Maximum number of characters in the text of one letter.
+///
+/// The limit counts `char` values, so a multi-byte character counts as one.
+pub const MAX_CHARACTERS: usize = 256;
+
 /// # Outgoing letter
 ///
 /// Letter sent by one Ship to another Ship.
@@ -10,8 +21,8 @@ use shared::{Round, ShipId};
 ///
 /// # Limits
 ///
-/// Each submission may contain at most three letters.
-/// Each letter may contain at most four Clues and 256 characters.
+/// Each submission may contain at most [`MAX_LETTERS`] letters.
+/// Each letter may contain at most [`MAX_CLUES`] Clues and [`MAX_CHARACTERS`] characters.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct Letter {
     /// Identifier of the destination Ship.

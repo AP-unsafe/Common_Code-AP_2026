@@ -1,3 +1,4 @@
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
 use ap_2026_common_code_messages::harness_prelude::*;
@@ -351,5 +352,93 @@ fn first_submission_counts() {
     match adm.receive_from_ship(ShipId(0)) {
         CommsOutcome::Success(Some(message)) => assert_eq!(message, submit(2, 3)),
         _ => panic!("The duplicate submission for round 1 hid the one for round 2."),
+    }
+}
+
+#[test]
+fn flooding_ship_does_not_delay_the_timeout() {
+    let mut generator = ChannelGenerator::<DefaultMap>::generate_channels(ShipId::ALL.into_iter(), 10);
+    let mut adm = AdmiraltyChannelManager::new(&mut generator);
+    let endpoint = generator.get_ship_endpoint(ShipId(0));
+    adm.send_to_ship(ShipId(0), round_open(2, 100));
+    let stop = AtomicBool::new(false);
+
+    let (outcome, elapsed) = std::thread::scope(|scope| {
+        for _ in 0..8 {
+            scope.spawn(|| {
+                let started = Instant::now();
+                while !stop.load(Ordering::Relaxed) && started.elapsed() < Duration::from_secs(2) {
+                    let _ = endpoint.tx.try_send(submit(1, 1));
+                }
+            });
+        }
+        let start = Instant::now();
+        let outcome = adm.receive_from_ship(ShipId(0));
+        let elapsed = start.elapsed();
+        stop.store(true, Ordering::Relaxed);
+        (outcome, elapsed)
+    });
+
+    assert!(matches!(outcome, CommsOutcome::TimeOut));
+    assert!(elapsed < Duration::from_secs(1));
+}
+
+#[test]
+fn late_submission_does_not_block_the_next_round() {
+    let (mut adm, shp, _) = generate_all_channel_managers::<DefaultMap>(1);
+    let ship_channel = shp.get(&ShipId(0)).expect("ShipId non existent");
+
+    assert!(matches!(
+        ship_channel.send_to_admiralty(submit(1, 1)),
+        CommsOutcome::Success(_)
+    ));
+    adm.send_to_ship(ShipId(0), round_open(2, 1000));
+    assert!(matches!(
+        ship_channel.send_to_admiralty(submit(2, 2)),
+        CommsOutcome::Success(_)
+    ));
+
+    match adm.receive_from_ship(ShipId(0)) {
+        CommsOutcome::Success(Some(message)) => assert_eq!(message, submit(2, 2)),
+        _ => panic!("The submission for round 2 was not received."),
+    }
+}
+
+#[test]
+fn full_round_open_keeps_the_queued_submission() {
+    let (mut adm, shp, _) = generate_all_channel_managers::<DefaultMap>(1);
+    let ship_channel = shp.get(&ShipId(0)).expect("ShipId non existent");
+
+    assert!(matches!(
+        adm.send_to_ship(ShipId(0), round_open(1, 1000)),
+        CommsOutcome::Success(_)
+    ));
+    assert!(matches!(
+        ship_channel.send_to_admiralty(submit(1, 1)),
+        CommsOutcome::Success(_)
+    ));
+    assert!(matches!(
+        adm.send_to_ship(ShipId(0), round_open(2, 1000)),
+        CommsOutcome::Full
+    ));
+
+    match adm.receive_from_ship(ShipId(0)) {
+        CommsOutcome::Success(Some(message)) => assert_eq!(message, submit(1, 1)),
+        _ => panic!("The queued submission was lost when the RoundOpen returned Full."),
+    }
+}
+
+#[test]
+fn wrong_round_submission_discarded_while_waiting() {
+    let (mut adm, shp, _) = generate_all_channel_managers::<DefaultMap>(10);
+    let ship_channel = shp.get(&ShipId(0)).expect("ShipId non existent");
+
+    adm.send_to_ship(ShipId(0), round_open(2, 1000));
+    ship_channel.send_to_admiralty(submit(1, 1));
+    ship_channel.send_to_admiralty(submit(2, 2));
+
+    match adm.receive_from_ship(ShipId(0)) {
+        CommsOutcome::Success(Some(message)) => assert_eq!(message, submit(2, 2)),
+        _ => panic!("The submission for the open round was not received."),
     }
 }

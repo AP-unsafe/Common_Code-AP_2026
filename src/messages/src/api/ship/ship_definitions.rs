@@ -1,4 +1,5 @@
 use geometry::Map;
+use shared::ShipId;
 
 use crate::channels::channel_types::ShipToAdmiraltyChannel;
 use crate::messages::message_types::{AdmiraltyToShip, ShipToAdmiralty};
@@ -11,9 +12,13 @@ pub use crate::messages::communication_utils::CommsOutcome;
 /// Manages the Ship's communication channel with the Admiralty.
 ///
 /// Stores:
+/// - The identifier of the Ship that owns the manager.
 /// - A channel that allows the Ship to communicate with the Admiralty.
 /// - The maximum capacity of the channels used for communication with the Admiralty.
 pub struct ShipChannelManager<T: Map + Clone + PartialEq + Send> {
+    /// Identifier of the Ship that owns this manager, written in its logs.
+    pub(super) ship_id: ShipId,
+
     /// Channel used by the Ship to communicate with the Admiralty.
     pub(super) admiralty_channel: ShipToAdmiraltyChannel<T>,
 

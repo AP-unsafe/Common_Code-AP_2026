@@ -12,3 +12,4 @@ shared.workspace = true
 geometry.workspace = true
 clues.workspace = true
 views.workspace = true
+logging.workspace = true

@@ -66,3 +66,21 @@ pub enum Action {
     /// Performs no action during the round.
     Hold,
 }
+
+impl Action {
+    /// Returns the name of the variant, such as `Moor`.
+    #[must_use]
+    pub fn name(self) -> &'static str {
+        match self {
+            Action::Move { .. } => "Move",
+            Action::Moor { .. } => "Moor",
+            Action::AskClue => "AskClue",
+            Action::Bombard { .. } => "Bombard",
+            Action::ProposeAlliance { .. } => "ProposeAlliance",
+            Action::AcceptAlliance { .. } => "AcceptAlliance",
+            Action::BreakAlliance => "BreakAlliance",
+            Action::Declare => "Declare",
+            Action::Hold => "Hold",
+        }
+    }
+}
