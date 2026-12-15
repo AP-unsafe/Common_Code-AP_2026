@@ -284,7 +284,7 @@ fn deadline_shared_by_all_ships() {
 }
 
 #[test]
-fn queued_submission_accepted_after_deadline() {
+fn submission_sent_after_deadline_discarded() {
     let (mut adm, shp, _) = generate_all_channel_managers::<DefaultMap>(10);
 
     adm.send_to_ship(ShipId(0), round_open(1, 100));
@@ -294,10 +294,45 @@ fn queued_submission_accepted_after_deadline() {
         .expect("ShipId non existent")
         .send_to_admiralty(submit(1, 1));
 
+    assert!(matches!(adm.receive_from_ship(ShipId(0)), CommsOutcome::TimeOut));
+}
+
+#[test]
+fn submission_sent_in_time_accepted_when_read_late() {
+    let (mut adm, shp, _) = generate_all_channel_managers::<DefaultMap>(10);
+
+    adm.send_to_ship(ShipId(0), round_open(1, 100));
+    shp.get(&ShipId(0))
+        .expect("ShipId non existent")
+        .send_to_admiralty(submit(1, 1));
+    std::thread::sleep(Duration::from_millis(150));
+
     match adm.receive_from_ship(ShipId(0)) {
         CommsOutcome::Success(Some(message)) => assert_eq!(message, submit(1, 1)),
-        _ => panic!("A submission queued before the receive call is accepted even after the deadline."),
+        _ => panic!("A submission sent before the deadline was not accepted."),
     }
+}
+
+#[test]
+fn late_submission_after_pause_discarded_by_both_receives() {
+    let (mut adm, shp, _cht) = generate_all_channel_managers::<DefaultMap>(10);
+    let ship_channel = shp.get(&ShipId(0)).expect("ShipId non existent");
+
+    adm.send_to_ship(ShipId(0), round_open(1, 100));
+    std::thread::sleep(Duration::from_millis(150));
+    ship_channel.send_to_admiralty(submit(1, 1));
+    assert!(matches!(
+        adm.receive_from_ship_or_cartographer(ShipId(0)),
+        CommsOutcome::TimeOut
+    ));
+
+    adm.send_to_ship(ShipId(0), round_open(2, 100));
+    ship_channel.send_to_admiralty(submit(2, 2));
+    std::thread::sleep(Duration::from_millis(150));
+    assert!(matches!(
+        adm.receive_from_ship_or_cartographer(ShipId(0)),
+        CommsOutcome::Success(Some(ShipOrCartographer::Ship(_)))
+    ));
 }
 
 #[test]
@@ -368,7 +403,7 @@ fn flooding_ship_does_not_delay_the_timeout() {
             scope.spawn(|| {
                 let started = Instant::now();
                 while !stop.load(Ordering::Relaxed) && started.elapsed() < Duration::from_secs(2) {
-                    let _ = endpoint.tx.try_send(submit(1, 1));
+                    let _ = endpoint.tx.try_send(SentSubmission::now(submit(1, 1)));
                 }
             });
         }

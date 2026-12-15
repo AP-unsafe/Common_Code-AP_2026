@@ -11,6 +11,7 @@ use crate::{
         },
         log_context,
     },
+    channels::channel_types::SentSubmission,
     messages::{
         communication_utils::CommsOutcome,
         message_types::{AdmiraltyToCartographer, AdmiraltyToShip, CartographerToAdmiralty, ShipToAdmiralty},
@@ -64,14 +65,17 @@ impl<T: Map + Clone + PartialEq + Send> AdmiraltyMessageManager<T> for Admiralty
         let open_round = self.open_rounds.remove(&ship_id);
         let deadline = open_round.map_or_else(Instant::now, |open_round| open_round.deadline);
 
-        let mut discarded = 0_usize;
+        let mut discarded = Discarded::default();
         let outcome = loop {
             if Instant::now() >= deadline {
                 break receive_queued(&submissions, open_round, &mut discarded);
             }
             match submissions.recv_deadline(deadline) {
-                Ok(message) if is_for(open_round, &message) => break CommsOutcome::Success(Some(message)),
-                Ok(_) => discarded += 1,
+                Ok(submission) => {
+                    if let Some(message) = discarded.accept(open_round, submission) {
+                        break CommsOutcome::Success(Some(message));
+                    }
+                }
                 Err(RecvTimeoutError::Timeout) => {}
                 Err(RecvTimeoutError::Disconnected) => break CommsOutcome::NonExistent,
             }
@@ -91,7 +95,7 @@ impl<T: Map + Clone + PartialEq + Send> AdmiraltyMessageManager<T> for Admiralty
         let open_round = self.open_rounds.get(&ship_id).copied();
         let deadline = open_round.map_or_else(Instant::now, |open_round| open_round.deadline);
 
-        let mut discarded = 0_usize;
+        let mut discarded = Discarded::default();
         let outcome = loop {
             let now = Instant::now();
             if now >= deadline {
@@ -99,11 +103,10 @@ impl<T: Map + Clone + PartialEq + Send> AdmiraltyMessageManager<T> for Admiralty
             }
             let command = select_biased! {
                 recv(submissions) -> submission => match submission {
-                    Ok(message) if is_for(open_round, &message) => break CommsOutcome::Success(Some(message)),
-                    Ok(_) => {
-                        discarded += 1;
-                        commands.try_recv().ok()
-                    }
+                    Ok(submission) => match discarded.accept(open_round, submission) {
+                        Some(message) => break CommsOutcome::Success(Some(message)),
+                        None => commands.try_recv().ok(),
+                    },
                     Err(RecvError) => break CommsOutcome::NonExistent,
                 },
                 recv(commands) -> command => {
@@ -116,7 +119,7 @@ impl<T: Map + Clone + PartialEq + Send> AdmiraltyMessageManager<T> for Admiralty
                 default(deadline - now) => None,
             };
             if let Some(command) = command {
-                warn_discarded(ship_id, open_round, discarded);
+                discarded.warn(ship_id, open_round);
                 command.log(log_context(Source::Admiralty, Dir::Recv, None, command.ship()));
                 return CommsOutcome::Success(Some(ShipOrCartographer::Cartographer(command)));
             }
@@ -187,7 +190,7 @@ impl<T: Map + Clone + PartialEq + Send> AdmiraltyMessageManager<T> for Admiralty
 }
 
 impl<T: Map + Clone + PartialEq + Send> AdmiraltyChannelManager<T> {
-    fn submissions_from(&self, ship_id: ShipId) -> Option<Receiver<ShipToAdmiralty>> {
+    fn submissions_from(&self, ship_id: ShipId) -> Option<Receiver<SentSubmission>> {
         let submissions = self.ship_channels.get(&ship_id).map(|channel| channel.rx.clone());
         if submissions.is_none() {
             warn(
@@ -204,10 +207,10 @@ impl<T: Map + Clone + PartialEq + Send> AdmiraltyChannelManager<T> {
         &mut self,
         ship_id: ShipId,
         open_round: Option<OpenRound>,
-        discarded: usize,
+        discarded: Discarded,
         outcome: &CommsOutcome<ShipToAdmiralty>,
     ) {
-        warn_discarded(ship_id, open_round, discarded);
+        discarded.warn(ship_id, open_round);
         let ctx = receive_context(ship_id, open_round);
         match outcome {
             CommsOutcome::Success(Some(message)) => message.log(ctx),
@@ -235,20 +238,62 @@ impl<T: Map + Clone + PartialEq + Send> AdmiraltyChannelManager<T> {
     }
 }
 
-fn is_for(open_round: Option<OpenRound>, message: &ShipToAdmiralty) -> bool {
-    open_round.is_some_and(|open_round| open_round.round == message.round())
+/// Submissions that a receive call took from the queue without returning them.
+#[derive(Clone, Copy, Default)]
+struct Discarded {
+    other_round: usize,
+    late: usize,
+}
+
+impl Discarded {
+    /// Returns the message if it is for the open round and was sent by its deadline, and counts it otherwise.
+    fn accept(&mut self, open_round: Option<OpenRound>, submission: SentSubmission) -> Option<ShipToAdmiralty> {
+        let Some(open_round) = open_round.filter(|open_round| open_round.round == submission.message().round()) else {
+            self.other_round += 1;
+            return None;
+        };
+        if submission.sent_at() > open_round.deadline {
+            self.late += 1;
+            return None;
+        }
+        Some(submission.into_message())
+    }
+
+    fn warn(self, ship_id: ShipId, open_round: Option<OpenRound>) {
+        let ctx = receive_context(ship_id, open_round);
+        if self.other_round > 0 {
+            warn(
+                ctx,
+                Fields::default(),
+                format!(
+                    "Discarded {} submissions that were not for the open round.",
+                    self.other_round
+                ),
+            );
+        }
+        if self.late > 0 {
+            warn(
+                ctx,
+                Fields::default(),
+                format!("Discarded {} submissions sent after the deadline.", self.late),
+            );
+        }
+    }
 }
 
 /// Looks for the submission of the open round among those queued at the moment of the call.
 fn receive_queued(
-    submissions: &Receiver<ShipToAdmiralty>,
+    submissions: &Receiver<SentSubmission>,
     open_round: Option<OpenRound>,
-    discarded: &mut usize,
+    discarded: &mut Discarded,
 ) -> CommsOutcome<ShipToAdmiralty> {
     for _ in 0..=submissions.len() {
         match submissions.try_recv() {
-            Ok(message) if is_for(open_round, &message) => return CommsOutcome::Success(Some(message)),
-            Ok(_) => *discarded += 1,
+            Ok(submission) => {
+                if let Some(message) = discarded.accept(open_round, submission) {
+                    return CommsOutcome::Success(Some(message));
+                }
+            }
             Err(TryRecvError::Empty) => break,
             Err(TryRecvError::Disconnected) => return CommsOutcome::NonExistent,
         }
@@ -259,14 +304,4 @@ fn receive_queued(
 fn receive_context(ship_id: ShipId, open_round: Option<OpenRound>) -> LogContext {
     let round = open_round.map(|open_round| open_round.round);
     log_context(Source::Admiralty, Dir::Recv, round, Some(ship_id))
-}
-
-fn warn_discarded(ship_id: ShipId, open_round: Option<OpenRound>, discarded: usize) {
-    if discarded > 0 {
-        warn(
-            receive_context(ship_id, open_round),
-            Fields::default(),
-            format!("Discarded {discarded} submissions that were not for the open round."),
-        );
-    }
 }

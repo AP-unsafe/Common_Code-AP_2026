@@ -67,7 +67,7 @@ fn send_to_a_dropped_cartographer() {
 }
 
 fn interrupt_a_wait_then_lose_the_cartographer() {
-    let (mut admiralty, _ships, cartographer) = generate_all_channel_managers::<DefaultMap>(3);
+    let (mut admiralty, ships, cartographer) = generate_all_channel_managers::<DefaultMap>(3);
     assert_sent(&admiralty.send_to_ship(ShipId(1), round_open(60, 1000)));
     assert_sent(&cartographer.send_to_admiralty(CartographerToAdmiralty::Step));
     assert_received(&admiralty.receive_from_ship_or_cartographer(ShipId(1)));
@@ -79,9 +79,20 @@ fn interrupt_a_wait_then_lose_the_cartographer() {
             CommsOutcome::TimeOut
         ));
     }
+
+    assert_sent(&admiralty.send_to_ship(ShipId(2), round_open(62, 20)));
+    std::thread::sleep(std::time::Duration::from_millis(50));
+    assert_sent(&ships[&ShipId(2)].send_to_admiralty(submit(62, 62)));
+    assert!(matches!(admiralty.receive_from_ship(ShipId(2)), CommsOutcome::TimeOut));
 }
 
 fn assert_interrupted_wait_logged(output: &str) {
+    let late_warning = only_line(output, &[("level", "WARN"), ("round", "62")]);
+    assert_eq!(value(late_warning, "target"), Some("admiralty"));
+    assert_eq!(
+        value(late_warning, "message"),
+        Some("Discarded 1 submissions sent after the deadline.")
+    );
     let step_received = only_line(output, &[("kind", "Step"), ("dir", "recv")]);
     assert_eq!(value(step_received, "target"), Some("admiralty"));
     only_line(

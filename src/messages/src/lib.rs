@@ -18,7 +18,8 @@
 //! each letter it relays.
 //!
 //! A line with `dir` `send` records an attempt: if the message could not be sent, a `WARN` line follows.
-//! The submissions that `receive_from_ship` and `receive_from_ship_or_cartographer` discard are counted in one `WARN` line and not logged one by one.
+//! The submissions that `receive_from_ship` and `receive_from_ship_or_cartographer` discard are counted in `WARN` lines,
+//! one for those of other rounds and one for late ones, and not logged one by one.
 //! The old submissions removed when a `RoundOpen` is sent are not logged. A `TimeOut` is not logged,
 //! because the Admiralty reports missed deadlines itself. Once the disconnection of the Cartographer
 //! has been logged, later calls return `NonExistent` without another line.

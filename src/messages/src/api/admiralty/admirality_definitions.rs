@@ -42,14 +42,18 @@ pub trait AdmiraltyMessageManager<T: Map + Clone + PartialEq + Send> {
 
     /// Receives a Ship's submission for its open round.
     ///
-    /// Submissions for another round are discarded. Waiting stops at the open-round deadline.
+    /// Submissions for another round, and submissions sent after the deadline, are discarded. A
+    /// submission sent in time is accepted even when this method is called after the deadline, so
+    /// the Admiralty can read the Ships one at a time. Waiting stops at the open-round deadline.
     /// Once the deadline has passed, the method examines only the submissions queued at the
-    /// moment of the call, so a Ship that keeps sending cannot delay the return. It cannot tell
-    /// when a queued submission arrived, so one that arrived after the deadline but before the
-    /// call is accepted, although the Protocol discards it. The Admiralty should call this
-    /// method promptly after the deadline. When any submissions were discarded, one `WARN`
-    /// line with their count is logged. A disconnected Ship is removed from the Admiralty's
-    /// channel map.
+    /// moment of the call, so a Ship that keeps sending cannot delay the return. When
+    /// submissions were discarded, one `WARN` line counts those for another round and one counts
+    /// the late ones. A disconnected Ship is removed from the Admiralty's channel map.
+    ///
+    /// A submission is timed just before it enters the channel. If the Ship's thread is
+    /// suspended between the two, a submission timed before the deadline can arrive just after
+    /// it. It is then accepted if the Admiralty reads the queue later, and missed if the
+    /// Admiralty has already returned `TimeOut`.
     ///
     /// # Arguments
     ///
